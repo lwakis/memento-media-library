@@ -1,5 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { formatBytes, refreshStorageEstimate, storageEstimate } from '../lib/storageEstimate'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+type StorageEstimateModule = typeof import('../lib/storageEstimate')
+
+let formatBytes: StorageEstimateModule['formatBytes']
+let refreshStorageEstimate: StorageEstimateModule['refreshStorageEstimate']
+let storageEstimate: StorageEstimateModule['storageEstimate']
 
 const setStorage = (estimate?: () => Promise<StorageEstimate>) => {
   Object.defineProperty(navigator, 'storage', {
@@ -7,6 +12,11 @@ const setStorage = (estimate?: () => Promise<StorageEstimate>) => {
     value: estimate ? { estimate } : undefined,
   })
 }
+
+beforeEach(async () => {
+  vi.resetModules()
+  ;({ formatBytes, refreshStorageEstimate, storageEstimate } = await import('../lib/storageEstimate'))
+})
 
 afterEach(() => {
   Object.defineProperty(navigator, 'storage', { configurable: true, value: undefined })
