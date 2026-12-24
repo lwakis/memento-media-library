@@ -28,4 +28,7 @@ once for visitors who never open the room.
   and cached independently of the shell.
 - The build is warning-free; a payload regression fails CI through `npm run budget`.
 - Weak devices (`hardwareConcurrency ≤ 4` or `deviceMemory ≤ 4`) skip postprocessing and soft
-  shadows via the `lite` prop, so the expensive part is paid only where it can be afforded.
+  shadows via the `lite` prop, so the expensive part is paid only where it can be afforded. A
+  software WebGL renderer gets the same lite path, drops to DPR 1, turns off shadows and
+  antialiasing, and never requests the postprocessing chunk.
+- Lazy screens carry their own CSS chunks, so the shell stylesheet stays under its budget.

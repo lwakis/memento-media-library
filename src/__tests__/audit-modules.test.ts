@@ -138,6 +138,15 @@ describe('one search over the archive', () => {
     expect(searchLibrary(library, 'Herbert', index).items[0].id).toBe('b')
   })
 
+  it('sorts notes with the same day by title and tolerates missing dates', () => {
+    const library = [
+      item({ id: 'a', title: 'Zeta', notes: [{ id: 'n1', text: 'dune note', added: undefined as unknown as string }] }),
+      item({ id: 'b', title: 'Alpha', notes: [{ id: 'n2', text: 'dune note', added: '2026-01-01' }] }),
+      item({ id: 'c', title: 'Beta', notes: [{ id: 'n3', text: 'dune note', added: '2026-01-01' }] }),
+    ]
+    expect(searchLibrary(library, 'dune').notes.map((hit) => hit.note.id)).toEqual(['n2', 'n3', 'n1'])
+  })
+
   it('sorts notes newest first and objects by score', () => {
     const library = [
       item({ id: 'a', title: 'Dune', notes: [

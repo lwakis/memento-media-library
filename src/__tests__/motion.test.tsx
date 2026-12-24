@@ -69,4 +69,12 @@ describe('useReducedMotion', () => {
     const { result } = renderHook(() => useReducedMotion())
     expect(result.current).toBe(false)
   })
+
+  it('works when the media query has no listener methods', () => {
+    const query = { matches: true }
+    Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: vi.fn(() => query) })
+    const { result, unmount } = renderHook(() => useReducedMotion())
+    expect(result.current).toBe(true)
+    unmount()
+  })
 })
