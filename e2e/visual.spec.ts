@@ -12,7 +12,8 @@ for (const [name, theme, route] of [
   ['library-dark', 'dark', '#/library'],
   ['settings-light', 'light', '#/settings'],
 ] as const) {
-  test(`visual baseline: ${name}`, async ({ page }) => {
+  test(`visual baseline: ${name}`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'visual baselines are captured in Chromium')
     await page.route('**/*', (routeRequest) => {
       const url = routeRequest.request().url()
       if (url.startsWith('http://127.0.0.1:') || url.startsWith('data:')) return routeRequest.continue()
