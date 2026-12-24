@@ -67,11 +67,11 @@ function retryAfterMs(headers: FetchResponse['headers'], now = Date.now()): numb
 
 type Attempt = { response: FetchResponse | null; rateLimited: boolean; wait: number }
 
-async function once(net: FetchLike, url: string, timeoutMs: number, headers: Record<string, string>): Promise<Attempt> {
+async function once(net: FetchLike, url: string, timeoutMs: number): Promise<Attempt> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await net(url, { signal: controller.signal, headers })
+    const response = await net(url, { signal: controller.signal })
     if (response.status === 429) return { response, rateLimited: true, wait: retryAfterMs(response.headers) }
     if (!response.ok) return { response: null, rateLimited: false, wait: 0 }
     return { response, rateLimited: false, wait: 0 }
@@ -94,14 +94,13 @@ export async function fetchJson(net: FetchLike, url: string, timeoutMs = DEFAULT
 export async function fetchJsonDetailed(net: FetchLike, url: string, timeoutMs = DEFAULT_TIMEOUT): Promise<FetchResult> {
   const started = Date.now()
   const requestId = newRequestId()
-  const headers = { 'X-Request-Id': requestId }
 
-  let attempt = await once(net, url, timeoutMs, headers)
+  let attempt = await once(net, url, timeoutMs)
   if (attempt.rateLimited) {
     rateLimitedCount += 1
     if (attempt.wait > 0) {
       await new Promise((resolve) => setTimeout(resolve, attempt.wait))
-      attempt = await once(net, url, timeoutMs, headers)
+      attempt = await once(net, url, timeoutMs)
     }
   }
 

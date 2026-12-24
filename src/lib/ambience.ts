@@ -21,8 +21,8 @@ export const AMBIENCE_KINDS = Object.keys(AMBIENCE) as Ambience[]
 
 /** the sound chosen on a previous visit, if it was a real choice */
 export function readAmbience(): Ambience {
-  const value = readRaw(KEYS.ambience) as Ambience | null
-  return value && value in AMBIENCE ? value : 'off'
+  const value = readRaw(KEYS.ambience)
+  return value && Object.prototype.hasOwnProperty.call(AMBIENCE, value) ? value as Ambience : 'off'
 }
 
 type Filter = { type: BiquadFilterType; freq: number; q?: number }

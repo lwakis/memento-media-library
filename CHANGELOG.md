@@ -3,6 +3,15 @@
 All notable changes to Memento are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow Semantic Versioning.
 
 ## [Unreleased]
+### Fixed — technical review
+
+- External lookups no longer send `X-Request-Id` cross-origin, so Open Library and cover requests pass CORS preflight; the request id stays local for diagnostics.
+- Room and ambience enums reject inherited keys and invalid values; stored items, shelves, profiles, trash, room presets, snapshots, views, wishes and challenges are validated at every read boundary.
+- CSV exports neutralize spreadsheet formulas; repeated imports no longer duplicate notes; HTML entities decode in one pass; CSV imports are capped at 5 MB.
+- Clear-local removes the onboarding marker and no longer recreates an empty emergency snapshot; legacy bare-array imports replace stale shelves; emergency export uses the storage memory fallback.
+- Downloads keep their object URL alive briefly before revoking; PBKDF2 uses 600,000 iterations; the onboarding step resets on reopen; note rows no longer nest buttons; debounced writers dispose on unmount.
+- Software WebGL renderers use the lite room path; search results are deferred; weak-device detection tolerates throwing navigator getters; the Netlify camera policy allows the barcode scanner.
+
 ### Changed — repository polish
 
 - License changed from MIT to **PolyForm Noncommercial License 1.0.0** (copyright `lwakis`); bundled libraries and self-hosted fonts keep their own licenses.
@@ -63,7 +72,7 @@ All notable changes to Memento are documented here. The format follows [Keep a C
 ### Changed — performance and compatibility audit (265–299)
 
 - three.js, postprocessing and React moved into their own chunks; the flat library no longer downloads the 3D bundle at all (the preload helper is pinned to the react chunk).
-- Open Library and Google Books are queried in parallel; a 429 with `Retry-After` is retried once (capped at 2 s); every call carries `X-Request-Id`.
+- Open Library and Google Books are queried in parallel; a 429 with `Retry-After` is retried once (capped at 2 s); every call gets a local request id for diagnostics.
 - Settings → Diagnostics shows version, build date, user agent, request latency p50/p95 and the 429 count, and copies the block to the clipboard.
 - Service worker: navigation is network-first, covers are cached for 7 days with a 200-entry cap.
 - Shelf covers use thumbnail URLs; Save-Data and 2G always get thumbnails; weak devices drop post-processing and soft shadows in the room.

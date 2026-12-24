@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { waitFor } from '@testing-library/react'
 import { clearList, readList, saveList } from '../lib/listStore'
 import { downloadBlob, downloadText } from '../lib/download'
 import { readFileText } from '../lib/files'
@@ -30,7 +31,7 @@ describe('stored lists', () => {
 })
 
 describe('downloads', () => {
-  it('hands text to the browser under a name and releases the url', () => {
+  it('hands text to the browser under a name and releases the url', async () => {
     const blobs: Blob[] = []
     const create = vi.fn((blob: Blob) => { blobs.push(blob); return 'blob:test' })
     const revoke = vi.fn()
@@ -45,7 +46,7 @@ describe('downloads', () => {
 
     expect(name).toBe('shelf.json')
     expect(blobs[0].type).toBe('application/json')
-    expect(revoke).toHaveBeenCalledWith('blob:test')
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:test'), { timeout: 2000 })
     expect(click).toHaveBeenCalled()
   })
 

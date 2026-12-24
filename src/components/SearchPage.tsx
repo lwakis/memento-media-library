@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useDeferredValue, useMemo, type ReactNode } from 'react'
 import { Quote, Search } from 'lucide-react'
 import type { Item } from '../types'
 import { searchLibrary } from '../lib/search'
@@ -18,7 +18,8 @@ type Props = {
 
 /** one query, the whole archive: objects on top, the lines you kept underneath */
 export function SearchPage({ items, query, onOpen, renderCard, onClear, history = [], onQuery }: Props) {
-  const trimmed = query.trim()
+  const deferredQuery = useDeferredValue(query)
+  const trimmed = deferredQuery.trim()
   const result = useMemo(() => searchLibrary(items, trimmed), [items, trimmed])
 
   return (

@@ -29,6 +29,22 @@ export type ArchiveCheck =
   | { ok: true; archive: Archive; legacy: boolean }
   | { ok: false; reason: string }
 
+const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+
+/** keep only shelves with a usable identity and a list of item ids */
+export function normalizeShelves(raw: unknown): Shelf[] {
+  if (!Array.isArray(raw)) return []
+  return raw.filter(isRecord)
+    .filter((shelf) => typeof shelf.id === 'string' && typeof shelf.name === 'string')
+    .map((shelf) => ({
+      id: shelf.id as string,
+      name: shelf.name as string,
+      subtitle: typeof shelf.subtitle === 'string' ? shelf.subtitle : '',
+      ids: Array.isArray(shelf.ids) ? shelf.ids.filter((id): id is string => typeof id === 'string') : [],
+      tone: typeof shelf.tone === 'string' ? shelf.tone : 'walnut',
+    }))
+}
+
 export function readSchemaVersion(): number {
   const raw = readRaw(SCHEMA_KEY)
   if (raw === null) return 0
@@ -60,9 +76,10 @@ export function checkArchive(raw: unknown): ArchiveCheck {
 
 /** The v0 → v1 migration: normalise items and repair shelf references. */
 export function migrate(items: Item[], shelves: Shelf[]): { items: Item[]; shelves: Shelf[] } {
-  const ids = new Set(items.map((item) => item.id))
+  const cleanItems = Array.isArray(items) ? items.filter(isRecord) as Item[] : []
+  const ids = new Set(cleanItems.map((item) => item.id))
   return {
-    items: items.map((item) => ({ ...item, addedAt: item.addedAt ?? '' })),
-    shelves: shelves.map((shelf) => ({ ...shelf, ids: shelf.ids.filter((id) => ids.has(id)) })),
+    items: cleanItems.map((item) => ({ ...item, addedAt: item.addedAt ?? '' })),
+    shelves: normalizeShelves(shelves).map((shelf) => ({ ...shelf, ids: shelf.ids.filter((id) => ids.has(id)) })),
   }
 }

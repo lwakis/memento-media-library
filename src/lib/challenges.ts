@@ -6,8 +6,11 @@ import { clearList, readList, saveList } from './listStore'
 export const CHALLENGES_KEY = KEYS.challenges
 export type Challenge = { id: string; title: string; tag: string; target: number; year: number }
 
-const isChallenge = (entry: unknown): entry is Challenge => !!entry && typeof entry === 'object'
+const isChallenge = (entry: unknown): entry is Challenge => !!entry && typeof entry === 'object' && !Array.isArray(entry)
   && typeof (entry as Challenge).id === 'string' && typeof (entry as Challenge).title === 'string'
+  && typeof (entry as Challenge).tag === 'string'
+  && typeof (entry as Challenge).target === 'number' && Number.isFinite((entry as Challenge).target)
+  && typeof (entry as Challenge).year === 'number' && Number.isFinite((entry as Challenge).year)
 
 export function readChallenges(): Challenge[] {
   return readList(CHALLENGES_KEY, isChallenge)

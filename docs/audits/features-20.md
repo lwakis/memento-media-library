@@ -23,7 +23,7 @@
 | 13 | Импорт из Calibre | ✅ | `src/lib/calibre.ts`, `src/components/CalibreImport.tsx`, `ImportSource = 'calibre'` |
 | 14 | Нечёткий поиск | ✅ | `src/lib/fuzzy.ts`, fallback в `src/lib/search.ts`, история запросов `src/lib/searchHistory.ts` + чипы в `SearchPage` |
 | 15 | Пакет доступности+ | ✅ | `src/lib/a11y.ts`, `src/components/A11yPanel.tsx`, CSS `[data-contrast='high']` / `[data-readable='on']`; тур и focus-trap уже были |
-| 16 | Зашифрованный бэкап и diff | ✅ | `src/lib/backupCrypto.ts` (PBKDF2 100k + AES-GCM), `src/components/EncryptedBackup.tsx` |
+| 16 | Зашифрованный бэкап и diff | ✅ | `src/lib/backupCrypto.ts` (PBKDF2 600k + AES-GCM), `src/components/EncryptedBackup.tsx` |
 | 17 | File Handling API | ✅ | `file_handlers` в манифесте, `src/lib/fileHandling.ts`, `launchQueue`-эффект в `src/App.tsx` |
 | 18 | Челленджи как файлы | ✅ | `src/lib/challenges.ts`, `src/components/Challenges.tsx` в Smart lists (экспорт/импорт JSON, прогресс) |
 | 19 | Апгрейды комнаты | ✅ частично | сохранённые образы комнаты `src/lib/roomPresets.ts` + `src/components/RoomLooks.tsx`; перетаскивание книг между секциями и сезонный декор уже были. Отдельных «пресетов камеры» нет — есть посадка/вид из окна/zen |

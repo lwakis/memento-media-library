@@ -1,6 +1,8 @@
 import type { Item, Shelf } from '../types'
 import { KEYS } from './keys'
 import { readJson, writeJson } from './storage'
+import { normalizeItems } from './dates'
+import { normalizeShelves } from './schema'
 
 /**
  * A short-lived second chance. An Undo toast lasts seconds; a shelf can be
@@ -33,12 +35,17 @@ export type TrashEntry = {
 export function readTrash(now = Date.now()): TrashEntry[] {
   const raw = readJson<unknown>(TRASH_KEY, [])
   if (!Array.isArray(raw)) return []
-  return pruneTrash(raw
-    .filter((entry): entry is TrashEntry => !!entry && typeof entry === 'object'
-      && typeof (entry as TrashEntry).id === 'string'
-      && Array.isArray((entry as TrashEntry).items)
-      && Array.isArray((entry as TrashEntry).shelves)), now)
-    .slice(0, TRASH_LIMIT)
+  const entries = raw
+    .filter((entry): entry is Record<string, unknown> => !!entry && typeof entry === 'object' && !Array.isArray(entry))
+    .filter((entry) => typeof entry.id === 'string' && Array.isArray(entry.items) && Array.isArray(entry.shelves))
+    .map((entry) => ({
+      id: entry.id as string,
+      at: typeof entry.at === 'string' ? entry.at : '',
+      label: typeof entry.label === 'string' ? entry.label : '',
+      items: normalizeItems(entry.items),
+      shelves: normalizeShelves(entry.shelves),
+    }))
+  return pruneTrash(entries, now).slice(0, TRASH_LIMIT)
 }
 
 export function saveTrash(entries: TrashEntry[]): boolean {

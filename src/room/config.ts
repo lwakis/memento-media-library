@@ -497,19 +497,25 @@ export const SMALL_ITEM_KEYS = Object.keys(SMALL_ITEMS) as SmallItem[]
 /** how far a little thing may travel from its place before it stops */
 export const SMALL_ITEM_LIMIT = { x: 0.52, z: 0.36 }
 
+const hasOwn = (object: object, key: PropertyKey): boolean => Object.prototype.hasOwnProperty.call(object, key)
+
 /** merge a stored config with the defaults so older saves keep working */
 export function normalizeRoom(raw: unknown): RoomConfig {
   const stored = (raw && typeof raw === 'object' ? raw : {}) as Partial<RoomConfig> & Partial<Cabinet>
   const merged = { ...DEFAULT_ROOM, ...stored }
+  if (typeof merged.wall !== 'string' || !hasOwn(WALLS, merged.wall)) merged.wall = DEFAULT_ROOM.wall
+  if (typeof merged.light !== 'string' || !hasOwn(LIGHTS, merged.light)) merged.light = DEFAULT_ROOM.light
+  if (merged.arrangement !== 'airy' && merged.arrangement !== 'collected') merged.arrangement = DEFAULT_ROOM.arrangement
+  if (merged.scene !== 'room' && merged.scene !== 'wall') merged.scene = DEFAULT_ROOM.scene
 
   /* older saves kept one style/finish/board for the whole room */
   const legacy: Partial<Cabinet> = { style: stored.style, finish: stored.finish, board: stored.board }
   const readCabinet = (value: unknown, fallback: Cabinet): Cabinet => {
     const given = (value && typeof value === 'object' ? value : {}) as Partial<Cabinet>
     const next = { ...fallback, ...(value ? {} : legacy), ...given } as Cabinet
-    if (!(next.style in STYLES)) next.style = fallback.style
-    if (!(next.finish in FINISHES)) next.finish = fallback.finish
-    if (!(next.board in BOARDS)) next.board = fallback.board
+    if (typeof next.style !== 'string' || !hasOwn(STYLES, next.style)) next.style = fallback.style
+    if (typeof next.finish !== 'string' || !hasOwn(FINISHES, next.finish)) next.finish = fallback.finish
+    if (typeof next.board !== 'string' || !hasOwn(BOARDS, next.board)) next.board = fallback.board
     const readNumber = (value: unknown, fallbackValue: number) => {
       if (value === null || value === undefined || value === '') return fallbackValue
       const parsed = Number(value)
@@ -551,7 +557,7 @@ export function normalizeRoom(raw: unknown): RoomConfig {
   const plans = Array.isArray(merged.shelves) ? merged.shelves : []
   merged.shelves = Array.from({ length: 10 }, (_, i) => {
     const value = plans[i] as ShelfKind
-    return value && value in SHELF_PLANS ? value : DEFAULT_ROOM.shelves[i]
+    return typeof value === 'string' && hasOwn(SHELF_PLANS, value) ? value : DEFAULT_ROOM.shelves[i]
   })
   merged.cat = merged.cat !== false
   merged.calm = merged.calm === true
@@ -559,16 +565,16 @@ export function normalizeRoom(raw: unknown): RoomConfig {
     ? merged.hour : null
   merged.season = merged.season === 'spring' || merged.season === 'summer' || merged.season === 'autumn' ||
     merged.season === 'winter' ? merged.season : 'date'
-  if (!(merged.sideArt in SIDE_ART)) merged.sideArt = DEFAULT_ROOM.sideArt
-  if (!(merged.leftProp in PROPS)) merged.leftProp = DEFAULT_ROOM.leftProp
-  if (!(merged.rightProp in PROPS)) merged.rightProp = DEFAULT_ROOM.rightProp
-  if (!(merged.order in ORDERS)) merged.order = DEFAULT_ROOM.order
+  if (typeof merged.sideArt !== 'string' || !hasOwn(SIDE_ART, merged.sideArt)) merged.sideArt = DEFAULT_ROOM.sideArt
+  if (typeof merged.leftProp !== 'string' || !hasOwn(PROPS, merged.leftProp)) merged.leftProp = DEFAULT_ROOM.leftProp
+  if (typeof merged.rightProp !== 'string' || !hasOwn(PROPS, merged.rightProp)) merged.rightProp = DEFAULT_ROOM.rightProp
+  if (typeof merged.order !== 'string' || !hasOwn(ORDERS, merged.order)) merged.order = DEFAULT_ROOM.order
   const readFlag = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback)
   merged.cat = readFlag(merged.cat, DEFAULT_ROOM.cat)
   merged.calm = readFlag(merged.calm, DEFAULT_ROOM.calm)
   merged.cabinets = merged.cabinets === 2 ? 2 : 1
-  if (!(merged.shelfGlow in SHELF_GLOW)) merged.shelfGlow = DEFAULT_ROOM.shelfGlow
-  if (!(merged.drink in DRINKS)) merged.drink = DEFAULT_ROOM.drink
+  if (typeof merged.shelfGlow !== 'string' || !hasOwn(SHELF_GLOW, merged.shelfGlow)) merged.shelfGlow = DEFAULT_ROOM.shelfGlow
+  if (typeof merged.drink !== 'string' || !hasOwn(DRINKS, merged.drink)) merged.drink = DEFAULT_ROOM.drink
   merged.steam = readFlag(merged.steam, DEFAULT_ROOM.steam)
   merged.morningSteam = readFlag(merged.morningSteam, DEFAULT_ROOM.morningSteam)
   merged.itemsMovable = readFlag(merged.itemsMovable, DEFAULT_ROOM.itemsMovable)
@@ -587,8 +593,8 @@ export function normalizeRoom(raw: unknown): RoomConfig {
   })) as RoomConfig['itemShifts']
   merged.pawPrints = readFlag(merged.pawPrints, DEFAULT_ROOM.pawPrints)
   merged.pawFade = numberIn(merged.pawFade, DEFAULT_ROOM.pawFade, 8, 60)
-  if (!(merged.bookShapes in BOOK_SHAPES)) merged.bookShapes = DEFAULT_ROOM.bookShapes
-  if (!(merged.bookStacks in STACKS)) merged.bookStacks = DEFAULT_ROOM.bookStacks
+  if (typeof merged.bookShapes !== 'string' || !hasOwn(BOOK_SHAPES, merged.bookShapes)) merged.bookShapes = DEFAULT_ROOM.bookShapes
+  if (typeof merged.bookStacks !== 'string' || !hasOwn(STACKS, merged.bookStacks)) merged.bookStacks = DEFAULT_ROOM.bookStacks
   const faceOut = Array.isArray(merged.faceOut) ? merged.faceOut : []
   merged.faceOut = Array.from({ length: 10 }, (_, i) => faceOut[i] === true)
   merged.faceOutCount = Math.round(numberIn(merged.faceOutCount, DEFAULT_ROOM.faceOutCount, 3, 5))

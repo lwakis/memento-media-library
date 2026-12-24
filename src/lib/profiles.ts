@@ -1,19 +1,29 @@
 /** Several small archives in one browser, each with its own shelves and room. */
 import { KEYS } from './keys'
-import { clearList, readList, saveList } from './listStore'
+import { clearList, saveList } from './listStore'
+import { readJson } from './storage'
+import { normalizeItems } from './dates'
+import { normalizeShelves } from './schema'
+import { normalizeRoom, type RoomConfig } from '../room/config'
 import type { Item } from '../types'
 import type { Shelf } from '../types'
-import type { RoomConfig } from '../room/config'
 
 export const PROFILES_KEY = KEYS.profiles
 export type Profile = { id: string; name: string; items: Item[]; shelves: Shelf[]; room?: RoomConfig }
 
-const isProfile = (p: unknown): p is Profile => !!p && typeof p === 'object'
+const isProfile = (p: unknown): p is Profile => !!p && typeof p === 'object' && !Array.isArray(p)
   && typeof (p as Profile).id === 'string' && typeof (p as Profile).name === 'string'
-  && Array.isArray((p as Profile).items)
 
 export function readProfiles(): Profile[] {
-  return readList(PROFILES_KEY, isProfile)
+  const raw = readJson<unknown>(PROFILES_KEY, [])
+  if (!Array.isArray(raw)) return []
+  return raw.filter(isProfile).map((profile) => ({
+    id: profile.id,
+    name: profile.name,
+    items: normalizeItems(profile.items),
+    shelves: normalizeShelves(profile.shelves),
+    ...(profile.room ? { room: normalizeRoom(profile.room) } : {}),
+  }))
 }
 
 export function saveProfiles(list: Profile[]): boolean {

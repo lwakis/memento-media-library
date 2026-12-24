@@ -91,8 +91,8 @@ export function parseHash(hash: string): Route {
 }
 
 /** the browser tab says where you are, so a dozen open tabs stay tellable apart */
-export function titleFor(page: string, q = ''): string {
-  if (page === 'Search') return q.trim() ? `“${q.trim()}” — Memento` : 'Search — Memento'
+export function titleFor(page: string, q = '', label = page): string {
+  if (page === 'Search') return q.trim() ? `“${q.trim()}” — Memento` : `${label} — Memento`
   if (page === 'The Room') return 'Memento — Your little universe'
-  return `${page} — Memento`
+  return `${label} — Memento`
 }

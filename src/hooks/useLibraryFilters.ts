@@ -12,9 +12,7 @@ import { compareBy, SORTS } from '../lib/sorting'
 import { readRaw, writeRaw } from '../lib/storage'
 import { KEYS } from '../lib/keys'
 import type { ViewState } from '../lib/views'
-
-const BOOKS = ['Book', 'Manga', 'Comic']
-const FILMS = ['Movie', 'TV Series', 'Anime']
+import { BOOK_KINDS, FILM_KINDS } from '../lib/kinds'
 
 export type Navigate = (label: string, opts?: RouteOpts) => void
 
@@ -56,7 +54,7 @@ export function useLibraryFilters({ items, shelves, route, page, navigate }: Opt
   }, [page, viewState, navigate])
 
   /* everything the page, the search and the labels allow, before the status chips narrow it */
-  const inKind = (kind: string) => kindFilter === 'All' || (kindFilter === 'Books' ? BOOKS.includes(kind) : kindFilter === 'Films' ? FILMS.includes(kind) : kindFilter === 'Games' ? kind === 'Game' : kindFilter === 'Music' ? kind === 'Music Album' : kind === kindFilter)
+  const inKind = (kind: string) => kindFilter === 'All' || (kindFilter === 'Books' ? BOOK_KINDS.includes(kind) : kindFilter === 'Films' ? FILM_KINDS.includes(kind) : kindFilter === 'Games' ? kind === 'Game' : kindFilter === 'Music' ? kind === 'Music Album' : kind === kindFilter)
   const scope = useMemo(() => items.filter(i => inKind(i.kind)
     && (tagFilter === 'All' || (i.tags || []).includes(tagFilter))
     && (yearFilter === 'All' || i.year === yearFilter)

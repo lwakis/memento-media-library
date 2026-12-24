@@ -4,8 +4,14 @@ export function downloadBlob(name: string, blob: Blob): void {
   const link = document.createElement('a')
   link.href = url
   link.download = name
-  link.click()
-  URL.revokeObjectURL(url)
+  link.style.display = 'none'
+  document.body?.appendChild(link)
+  try {
+    link.click()
+  } finally {
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
 }
 
 export function downloadText(name: string, text: string, type: string): void {

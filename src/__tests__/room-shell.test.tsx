@@ -6,7 +6,7 @@ import { composePhoto, photoFileName } from '../lib/photo'
 import { DEFAULT_ROOM } from '../room/config'
 
 /* jsdom has no WebGL, and the tour only offers itself when the room can draw */
-vi.mock('../lib/webgl', () => ({ hasWebGL: () => true }))
+vi.mock('../lib/webgl', () => ({ hasWebGL: () => true, isSoftwareRenderer: () => false }))
 
 vi.mock('../Room3D', () => ({
   default: (props: { items: unknown[]; shelves: unknown[] }) => (

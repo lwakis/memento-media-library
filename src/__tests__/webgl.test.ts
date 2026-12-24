@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { hasWebGL } from '../lib/webgl'
+import { hasWebGL, isSoftwareRenderer } from '../lib/webgl'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -20,5 +20,13 @@ describe('the WebGL check', () => {
       throw new Error('blocked')
     })
     expect(hasWebGL()).toBe(false)
+  })
+
+  it('recognises a software renderer', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1 }),
+      getParameter: () => 'SwiftShader',
+    } as never)
+    expect(isSoftwareRenderer()).toBe(true)
   })
 })

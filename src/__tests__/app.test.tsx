@@ -703,6 +703,7 @@ describe('taking the archive with you', () => {
     await user.click(await screen.findByRole('button', { name: 'Replace library' }))
     await waitFor(() => expect(toastText()).toContain('Imported 2 objects'))
     await waitFor(() => expect(stored<typeof initialItems>('memento-items')).toHaveLength(2))
+    await waitFor(() => expect(stored<unknown[]>('memento-shelves')).toEqual([]))
   })
 
   it('refuses a file that is not an archive', async () => {

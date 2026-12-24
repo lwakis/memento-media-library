@@ -28,7 +28,7 @@ All JSON requests go through `fetchJson()` in `src/lib/http.ts`, which aborts af
 | Quota exhausted | a second source is configured for covers; Open Library work data has no fallback |
 | Terms change | repoint with `VITE_*` in `.env.local` and rebuild; no code change needed |
 
-`fetchJsonDetailed()` reports HTTP 429 separately from other failures through `rateLimitEvents()` so a quota issue can be distinguished from an outage in diagnostics. It retries **once** only when the provider answers 429 with a `Retry-After` header (capped at 2 s); generic errors are not retried because the user has a "try again" button. Open Library and Google Books are queried in parallel with a shared budget. Every call carries an `X-Request-Id`, and `latencyStats()` keeps p50/p95 for the Settings → Diagnostics panel. Covers already viewed are served from the service worker cache with a 7-day stamp and a 200-entry cap.
+`fetchJsonDetailed()` reports HTTP 429 separately from other failures through `rateLimitEvents()` so a quota issue can be distinguished from an outage in diagnostics. It retries **once** only when the provider answers 429 with a `Retry-After` header (capped at 2 s); generic errors are not retried because the user has a "try again" button. Open Library and Google Books are queried in parallel with a shared budget. Every call gets a local `requestId` for diagnostics; no custom header is sent cross-origin, so Open Library's CORS preflight stays valid. `latencyStats()` keeps p50/p95 for the Settings → Diagnostics panel. Covers already viewed are served from the service worker cache with a 7-day stamp and a 200-entry cap.
 
 ## Internal storage API (`src/lib/storage.ts`)
 

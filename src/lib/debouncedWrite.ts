@@ -21,6 +21,8 @@ export type DebouncedWriter = {
   schedule: () => void
   /** write now, whether or not the timer was pending */
   flush: () => void
+  /** flush and stop listening for page lifecycle events */
+  dispose: () => void
 }
 
 export function createDebouncedWriter(write: () => void): DebouncedWriter {
@@ -36,8 +38,12 @@ export function createDebouncedWriter(write: () => void): DebouncedWriter {
     if (timer !== null) clearTimeout(timer)
     timer = setTimeout(() => { timer = null; write() }, delayMs)
   }
+  const dispose = () => {
+    flush()
+    writers.delete(flush)
+  }
   writers.add(flush)
-  return { schedule, flush }
+  return { schedule, flush, dispose }
 }
 
 /** one flush for every live writer, called when the page is put away */

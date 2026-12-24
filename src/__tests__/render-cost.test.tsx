@@ -10,7 +10,7 @@ import type { Item, Shelf } from '../types'
 /* three.js needs a real canvas; here we only want to count how often the room is drawn */
 const canvas = vi.hoisted(() => ({ renders: 0, props: [] as Record<string, unknown>[] }))
 
-vi.mock('../lib/webgl', () => ({ hasWebGL: () => true }))
+vi.mock('../lib/webgl', () => ({ hasWebGL: () => true, isSoftwareRenderer: () => false }))
 
 vi.mock('@react-three/fiber', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@react-three/fiber')>()

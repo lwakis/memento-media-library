@@ -1,4 +1,4 @@
-import { readingsOf } from './dates'
+import { readingsOf, today as localToday } from './dates'
 import type { Item } from '../types'
 
 const DAY = 86_400_000
@@ -22,7 +22,7 @@ export function finishStreak(items: Item[], now = new Date()): number {
     if (day !== null) days.add(day)
   }
   if (days.size === 0) return 0
-  const today = dayOf(now.toISOString().slice(0, 10)) ?? 0
+  const today = dayOf(localToday(now)) ?? 0
   let cursor = days.has(today) ? today : days.has(today - 1) ? today - 1 : null
   if (cursor === null) return 0
   let streak = 0

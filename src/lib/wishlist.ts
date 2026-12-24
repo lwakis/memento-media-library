@@ -6,8 +6,10 @@ import { clearList, readList, saveList } from './listStore'
 export const WISHLIST_KEY = KEYS.wishlist
 export type Wish = { id: string; title: string; kind: string; price: string; added: string }
 
-const isWish = (wish: unknown): wish is Wish => !!wish && typeof wish === 'object'
+const isWish = (wish: unknown): wish is Wish => !!wish && typeof wish === 'object' && !Array.isArray(wish)
   && typeof (wish as Wish).id === 'string' && typeof (wish as Wish).title === 'string'
+  && typeof (wish as Wish).kind === 'string' && typeof (wish as Wish).price === 'string'
+  && typeof (wish as Wish).added === 'string'
 
 export function readWishlist(): Wish[] {
   return readList(WISHLIST_KEY, isWish)

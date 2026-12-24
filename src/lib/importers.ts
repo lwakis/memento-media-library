@@ -1,16 +1,18 @@
-import type { Item, Kind } from '../types'
+import type { Item, Kind, Note } from '../types'
 import { coverFallback } from '../data/collection'
 import { makeNote } from './notes'
 import { splitTags } from './tags'
+import { MONTHS } from './dates'
 
 export type ImportSource = 'goodreads' | 'letterboxd' | 'calibre'
 export type ImportResult = { source: ImportSource; items: Item[]; skipped: number }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+export const MAX_CSV_CHARS = 5_000_000
 const SYSTEM_SHELVES = ['read', 'currently-reading', 'to-read', 'did-not-finish', 'owned', 'favorites']
 
 /** a small RFC-4180 reader: quotes, doubled quotes, commas and newlines inside cells */
 export function parseCsv(text: string): string[][] {
+  if (text.length > MAX_CSV_CHARS) throw new Error('That CSV is too large')
   const rows: string[][] = []
   const src = text.replace(/^\uFEFF/, '')
   let row: string[] = []
@@ -63,17 +65,16 @@ export function formatDate(raw: string): string {
   return ''
 }
 
+const HTML_ENTITIES: Record<string, string> = {
+  '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'",
+}
+
 export function stripHtml(raw: string): string {
   return (raw || '')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>/gi, '\n')
     .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+    .replace(/&(?:nbsp|amp|lt|gt|quot|#39);/g, (entity) => HTML_ENTITIES[entity] ?? entity)
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
@@ -123,7 +124,7 @@ function uniqueId(title: string, year: string, used: Set<string>): string {
   return `${base}-${n}`
 }
 
-const columnReader = (header: string[]) => (...names: string[]) => {
+export const columnReader = (header: string[]) => (...names: string[]) => {
   for (const name of names) {
     const at = header.indexOf(name)
     if (at >= 0) return at
@@ -131,7 +132,7 @@ const columnReader = (header: string[]) => (...names: string[]) => {
   return -1
 }
 
-const cell = (row: string[], at: number): string => (at >= 0 ? (row[at] || '').trim() : '')
+export const cell = (row: string[], at: number): string => (at >= 0 ? (row[at] || '').trim() : '')
 
 const statusForShelf = (shelf: string): string => {
   switch (shelf) {
@@ -146,7 +147,7 @@ const statusForShelf = (shelf: string): string => {
   }
 }
 
-function baseItem(patch: Partial<Item> & { title: string; kind: Kind; id: string }): Item {
+export function baseItem(patch: Partial<Item> & { title: string; kind: Kind; id: string }): Item {
   return {
     creator: 'Unknown creator',
     year: 'n.d.',
@@ -294,7 +295,7 @@ const union = (a?: string[], b?: string[]): string[] | undefined => {
 }
 
 /** readings and status entries are histories: keep every distinct event from both sides */
-function mergeHistory<T extends Record<string, unknown>>(a?: T[], b?: T[], keyOf?: (entry: T) => string): T[] | undefined {
+function mergeHistory<T>(a?: T[], b?: T[], keyOf?: (entry: T) => string): T[] | undefined {
   const left = a || []
   const right = b || []
   if (!left.length && !right.length) return undefined
@@ -312,6 +313,7 @@ function mergeHistory<T extends Record<string, unknown>>(a?: T[], b?: T[], keyOf
 const readingKey = (entry: { id?: string; started?: string; finished?: string; pages?: number }) =>
   `${entry.id ?? ''}|${entry.started ?? ''}|${entry.finished ?? ''}|${entry.pages ?? ''}`
 const statusKey = (entry: { at?: string; status?: string }) => `${entry.at ?? ''}|${entry.status ?? ''}`
+const noteKey = (entry: Note) => `${entry.id}|${entry.text}|${entry.added}`
 
 /** importing twice should not double the shelf: known titles are enriched, not added again */
 export function mergeLibrary(existing: Item[], incoming: Item[]): { items: Item[]; added: number; updated: number } {
@@ -338,9 +340,7 @@ export function mergeLibrary(existing: Item[], incoming: Item[]): { items: Item[
       ...current,
       rating: current.rating || item.rating,
       tags: union(current.tags, item.tags),
-      notes: [...(current.notes || []), ...(item.notes || [])].length
-        ? [...(current.notes || []), ...(item.notes || [])]
-        : undefined,
+      notes: mergeHistory(current.notes, item.notes, noteKey),
       progress: current.progress ?? item.progress,
       finished: current.finished || item.finished,
       series: current.series || item.series,

@@ -1,6 +1,7 @@
 import type { Shelf } from '../types'
 import { KEYS } from './keys'
 import { readJson, writeJson, removeRaw } from './storage'
+import { normalizeShelves } from './schema'
 
 /**
  * A browser cannot write a file on its own. What it can do is keep a few quiet
@@ -26,7 +27,8 @@ export function readSnapshot(key: string = SNAPSHOT_KEY): Snapshot | null {
   if (!raw || typeof raw !== 'object') return null
   const value = raw as Partial<Snapshot>
   if (typeof value.at !== 'string' || !Array.isArray(value.items) || !Array.isArray(value.shelves)) return null
-  return { at: value.at, items: value.items, shelves: value.shelves, room: value.room }
+  const items = value.items.filter((item): item is Record<string, unknown> => !!item && typeof item === 'object' && !Array.isArray(item))
+  return { at: value.at, items, shelves: normalizeShelves(value.shelves), room: value.room }
 }
 
 /** every readable snapshot, newest first, with the key it lives under */

@@ -84,7 +84,8 @@ export function NotesBoard({ items, onOpen }: { items: Item[]; onOpen: (item: It
         <ul className="notes-board">
           {shown.map(({ item, note }) => (
             <li key={`${item.id}-${note.id}`}>
-              <button className={note.quote ? 'note-row is-quote' : 'note-row'} onClick={() => onOpen(item)}>
+              <article className={note.quote ? 'note-row is-quote' : 'note-row'} onClick={(event) => { if ((event.target as HTMLElement).closest('button')) return; onOpen(item) }}>
+                <button type="button" className="sr-only" onClick={() => onOpen(item)}>{t('Open')} {item.title}</button>
                 <Cover item={item} className="note-cover" />
                 <span className="note-row-body">
                   <span className="note-row-head">
@@ -101,7 +102,7 @@ export function NotesBoard({ items, onOpen }: { items: Item[]; onOpen: (item: It
                     <span>{formatNoteDate(note.added)}</span>
                   </span>
                 </span>
-              </button>
+              </article>
             </li>
           ))}
         </ul>

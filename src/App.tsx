@@ -42,13 +42,14 @@ import { lowPowerDevice } from './lib/device'
 import { BUILD } from './config'
 import { useUndoable } from './lib/useUndo'
 import { useLibraryFilters } from './hooks/useLibraryFilters'
+import { SECTIONS, SUBKINDS, sectionOfKind } from './lib/kinds'
 import { useArchivePersistence } from './hooks/useArchivePersistence'
 import { useHotkeys } from './hooks/useHotkeys'
 import { useCardWindow } from './hooks/useCardWindow'
 import { formatBytes, refreshStorageEstimate, storageEstimate } from './lib/storageEstimate'
 import { SettingsPage } from './components/SettingsPage'
 import { composePhoto, photoFileName, savePhoto } from './lib/photo'
-import { hasWebGL } from './lib/webgl'
+import { hasWebGL, isSoftwareRenderer } from './lib/webgl'
 import { playCue } from './lib/feedback'
 import { readAmbience, type Ambience } from './lib/ambience'
 import { mergeLibrary, type ImportSource } from './lib/importers'
@@ -61,7 +62,7 @@ import { tagCounts, topTags } from './lib/tags'
 import { useFocusTrap } from './lib/useFocusTrap'
 import { useIncremental } from './lib/useIncremental'
 import { usePresence } from './lib/usePresence'
-import { hashFor, parseHash } from './lib/route'
+import { hashFor, parseHash, titleFor } from './lib/route'
 import { readJson, readRaw, removeRaw, writeRaw } from './lib/storage'
 import { DATA_KEYS, KEYS } from './lib/keys'
 import { downloadText } from './lib/download'
@@ -80,7 +81,7 @@ import { readViews, saveViews, makeView } from './lib/views'
 import { readSnapshot, readSnapshots, writeSnapshot, clearSnapshots, snapshotDue } from './lib/autoBackup'
 import { parseIsbnList } from './lib/validate'
 import { itemsToGoodreadsCsv, itemsToLetterboxdCsv } from './lib/exportCsv'
-import { checkArchive, readSchemaVersion, writeSchemaVersion, migrate } from './lib/schema'
+import { checkArchive, readSchemaVersion, writeSchemaVersion, migrate, normalizeShelves } from './lib/schema'
 import { clearAllCaches } from './lib/jsonCache'
 import { readShareQuery, sharedDraft } from './lib/share'
 import { toggleWish, readWishlist, saveWishlist, clearWishlist, type Wish } from './lib/wishlist'
@@ -118,23 +119,6 @@ const nav = [
  {label:'The Room',icon:Armchair},{label:'Home',icon:Home},{label:'Library',icon:BookOpen},{label:'My Shelves',icon:Library},
  {label:'Smart lists',icon:Layers3},{label:'Timeline',icon:CalendarDays},{label:'Notes',icon:Quote},{label:'Statistics',icon:TrendingUp}
 ]
-
-/* four shelves, then the kinds inside the shelf you picked — nothing offered that cannot be there */
-const SECTIONS: {value:string;label:string}[] = [
- {value:'All',label:'All items'},{value:'Books',label:'Books & Manga'},{value:'Films',label:'Films & TV'},{value:'Games',label:'Games'},{value:'Music',label:'Music'},
-]
-const SUBKINDS: Record<string,{value:string;label:string}[]> = {
- Books:[{value:'Books',label:'All books & manga'},{value:'Book',label:'Book'},{value:'Manga',label:'Manga'},{value:'Comic',label:'Comic'}],
- Films:[{value:'Films',label:'All films & TV'},{value:'Movie',label:'Movie'},{value:'TV Series',label:'TV'},{value:'Anime',label:'Anime'}],
-}
-const BOOKS=['Book','Manga','Comic']
-const FILMS=['Movie','TV Series','Anime']
-function sectionOf(kind:string){
- if(kind==='Books'||kind==='Films')return kind
- if(kind==='Games'||kind==='Game')return 'Games'
- if(kind==='Music'||kind==='Music Album')return 'Music'
- return BOOKS.includes(kind)?'Books':FILMS.includes(kind)?'Films':'All'
-}
 
 type ToastTone = 'info' | 'error'
 type Toast = { id: number; text: string; tone: ToastTone; action?: { label: string; run: () => void } }
@@ -213,7 +197,7 @@ const MediaCard = memo(function MediaCard({ item, onOpen, onPick, onQuick, selec
 
 function AppInner() {
  const [items,setItems]=useState<Item[]>(()=>{const raw=readJson<Item[]|null>(KEYS.items,null);return normalizeItems(Array.isArray(raw)?raw:initialItems)})
- const [shelves,setShelves]=useState<Shelf[]>(()=>{const raw=readJson<Shelf[]|null>(KEYS.shelves,null);return Array.isArray(raw)?raw:starterShelves})
+ const [shelves,setShelves]=useState<Shelf[]>(()=>{const raw=readJson<unknown>(KEYS.shelves,null);return Array.isArray(raw)?normalizeShelves(raw):starterShelves})
  /* the open card reads from the library itself, so a note or a tag shows up the moment it is saved */
  const [selectedId,setSelectedId]=useState<string|null>(null)
  const selected=useMemo(()=>items.find(i=>i.id===selectedId)??null,[items,selectedId])
@@ -411,7 +395,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    finishTour, setQuery, setConfirm, navigate, undoMove, undoRoom, notify, t,
  })
  useEffect(()=>{writeRaw(KEYS.collapsed,collapsed?'1':'0')},[collapsed])
- useEffect(()=>{document.title=page==='Search'?(query.trim()?`“${query.trim()}” — Memento`:`${t('Search')} — Memento`):`${t(page)} — Memento`},[page,query,lang])
+ useEffect(()=>{document.title=titleFor(page,query,t(page))},[page,query,lang])
  useEffect(()=>{document.documentElement.lang=lang;saveLang(lang);setDateLocale(lang)},[lang])
  useEffect(()=>{
    const up=()=>setOnline(true),down=()=>setOnline(false)
@@ -442,12 +426,13 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
  },[])
  useEffect(()=>{setBackup(backupDue(items.length))},[items.length])
  /* one quiet emergency copy a day, kept beside the archive so a reset can be undone */
- useEffect(()=>{if(snapshotDue()&&writeSnapshot(items,shelves,roomConfig)){const at=new Date().toISOString();setSnapshotAt(at);setSnapshots(readSnapshots())}},[items,shelves,roomConfig])
+ useEffect(()=>{if(items.length>0&&snapshotDue()&&writeSnapshot(items,shelves,roomConfig)){const at=new Date().toISOString();setSnapshotAt(at);setSnapshots(readSnapshots())}},[items,shelves,roomConfig])
  useEffect(()=>{if(page==='Search'&&route.q!==query)setQuery(route.q)},[route.page,route.q,query])
  /* a query worth keeping is remembered after a short pause, not on every keystroke */
  useEffect(()=>{if(page!=='Search'||query.trim().length<2)return;const id=window.setTimeout(()=>{setHistory(prev=>{const next=pushHistory(query,prev);if(next!==prev)saveHistory(next);return next})},800);return()=>window.clearTimeout(id)},[page,query])
  useEffect(()=>{if(route.q&&page!=='Search')navigate('Search',{q:route.q,replace:true})},[route.q,route.page])
  useEffect(()=>{if(!found)return;const t=window.setTimeout(()=>setFound(null),3600);return()=>window.clearTimeout(t)},[found])
+ const roomLite=useMemo(()=>lowPowerDevice()||isSoftwareRenderer(),[])
  const bayCount=roomConfig.cabinets===2?roomConfig.caseA.compartments+roomConfig.caseB.compartments:roomConfig.caseA.compartments
  const baySlots=useMemo(()=>bayAssignments(roomConfig,shelves,bayCount),[roomConfig,shelves,bayCount])
  const bayPlans=useMemo(()=>plansFor(roomConfig,shelves,items),[roomConfig,shelves,items])
@@ -511,7 +496,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
      body:`${t('Your current library, shelves and room will be replaced with the copy saved on')} ${label}. ${t('Export first if you are not sure.')}`,
      confirmLabel:t('Restore snapshot'),
      onConfirm:()=>{
-       setItems(normalizeItems(snap.items as Item[]));setShelves(snap.shelves)
+       setItems(normalizeItems(snap.items));setShelves(normalizeShelves(snap.shelves))
        if(snap.room)setRoomConfig(normalizeRoom(snap.room))
        notify(t('Snapshot restored'))
      },
@@ -533,6 +518,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
  const startEmpty=()=>{setItems([]);setSample(false);notify(t('Sample archive cleared'))}
  const clearLocal=()=>{
    DATA_KEYS.forEach(removeRaw)
+   removeRaw(KEYS.onboarding)
    clearWishlist();clearProfiles();clearFocusLog();clearChallenges();clearRoomPresets()
    clearSnapshots()
    clearAllCaches()
@@ -628,8 +614,8 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    const checked=checkArchive(raw)
    if(!checked.ok){notify(checked.reason==='newer version'?t('This archive was made by a newer version of Memento'):t('That file is not a Memento archive'));return}
    const {archive,legacy}=checked
-   const incoming=normalizeItems(archive.items as Item[])
-   const incomingShelves=Array.isArray(archive.shelves)?archive.shelves as Shelf[]:[]
+   const incoming=normalizeItems(archive.items)
+   const incomingShelves=normalizeShelves(archive.shelves)
    const migrated=legacy?migrate(incoming,incomingShelves):{items:incoming,shelves:incomingShelves}
    if(merge){
      const result=mergeLibrary(items,migrated.items)
@@ -649,7 +635,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    }else{
      const before={items,shelves,room:roomConfig}
      setItems(migrated.items)
-     if(Array.isArray(archive.shelves))setShelves(migrated.shelves)
+     setShelves(migrated.shelves)
      if(archive.room)setRoomConfig(normalizeRoom(archive.room))
      notify(`${t('Imported')} ${migrated.items.length} ${tp('objects',migrated.items.length)}${legacy?` — ${t('older archive migrated')}`:''}`,{label:t('Undo'),run:()=>{setItems(before.items);setShelves(before.shelves);setRoomConfig(before.room)}})
    }
@@ -776,12 +762,12 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
  const loadProfile=(id:string)=>{
    const found=profiles.find(p=>p.id===id);if(!found)return
    const before={items,shelves,room:roomConfig}
-   setItems(found.items);setShelves(found.shelves);if(found.room)setRoomConfig(found.room)
+   setItems(found.items);setShelves(normalizeShelves(found.shelves));if(found.room)setRoomConfig(normalizeRoom(found.room))
    notify(`${t('Opened library')} “${found.name}”`,{label:t('Undo'),run:()=>{setItems(before.items);setShelves(before.shelves);setRoomConfig(before.room)}})
  }
  const removeProfile=(id:string)=>{const next=profiles.filter(p=>p.id!==id);setProfiles(next);kept(saveProfiles(next))}
  const saveRoomLook=(name:string)=>{const next=upsertPreset(roomLooks,makeRoomPreset(name,roomConfig));setRoomLooks(next);if(kept(saveRoomPresets(next)))notify(`${t('Saved room look')} “${name}”`)}
- const applyRoomLook=(id:string)=>{const found=roomLooks.find(p=>p.id===id);if(!found)return;setRoomConfig(found.config);notify(`${t('Applied room look')} “${found.name}”`)}
+ const applyRoomLook=(id:string)=>{const found=roomLooks.find(p=>p.id===id);if(!found)return;setRoomConfig(normalizeRoom(found.config));notify(`${t('Applied room look')} “${found.name}”`)}
  const removeRoomLook=(id:string)=>{const next=roomLooks.filter(p=>p.id!==id);setRoomLooks(next);kept(saveRoomPresets(next))}
  const updateChallenges=(next:Challenge[])=>{setChallenges(next);kept(saveChallenges(next))}
  const rememberSearch=(value:string)=>{const next=pushHistory(value,history);if(next!==history){setHistory(next);saveHistory(next)}}
@@ -900,7 +886,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
     <UpdateBanner open={updateReady} onReload={applyUpdate} onDismiss={()=>setUpdateReady(false)}/>
    <div className={`page-scroll ${page==='The Room'?'room-scroll':''}`}>
     {page==='The Room'&&<div className={`room-page ${items.length===0?'is-empty':''} ${photo?'photo-mode':''} ${customizing?'panel-open':''} ${sitting?'sitting':''} ${zen?'zen':''} ${windowPeek?'peeking':''}`}>{items.length===0&&<FirstRun onAdd={openAdd} onRestore={restoreSample}/>}
-      <RoomBoundary><Suspense fallback={<RoomLoading/>}><Room3D hour={Math.round(roomHour*12)/12} onPurr={onPurr} onWindow={onWindow} peeking={windowPeek} items={items} config={roomConfig} shelves={shelves} onOpen={itemClick} activeShelf={activeShelf} sheetOpen={customizing} focusShelf={focusShelf} focusItem={peek??selected?.id??null} onClearFocus={onClearFocus} onMoveProp={onMoveProp} onMoveBook={moveBook} onMoveItem={moveItem} onDragChange={onDragChange} focusDim={focusDim} weather={ambience} sitting={sitting} lite={lowPowerDevice()}/></Suspense></RoomBoundary>
+      <RoomBoundary><Suspense fallback={<RoomLoading/>}><Room3D hour={Math.round(roomHour*12)/12} onPurr={onPurr} onWindow={onWindow} peeking={windowPeek} items={items} config={roomConfig} shelves={shelves} onOpen={itemClick} activeShelf={activeShelf} sheetOpen={customizing} focusShelf={focusShelf} focusItem={peek??selected?.id??null} onClearFocus={onClearFocus} onMoveProp={onMoveProp} onMoveBook={moveBook} onMoveItem={moveItem} onDragChange={onDragChange} focusDim={focusDim} weather={ambience} sitting={sitting} lite={roomLite}/></Suspense></RoomBoundary>
       {roomList&&<RoomList shelves={shelves} items={items} onOpen={item=>{setRoomList(false);itemClick(item)}} onClose={()=>setRoomList(false)}/>}
       <div className={`room-hud ${peek?'peeking':''}`}>
         <div className="sr-only" role="status" aria-live="polite">{shelfSpoken}</div>
@@ -969,8 +955,8 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
       :page==='Settings'?<SettingsPage t={t} theme={theme} setTheme={setTheme} lang={lang} setLang={setLang} scale={scale} setScale={setScale} items={items} shelves={shelves} roomConfig={roomConfig} focusSessions={roomConfig.focus.sessions} backup={backup} exportArchive={exportArchive} exportCsv={exportCsv} exportReadings={exportReadings} exportGoodreads={exportGoodreads} exportLetterboxd={exportLetterboxd} shareList={shareList} importArchive={importArchive} restoreSample={restoreSample} snapshotAt={snapshotAt} snapshots={snapshots} applySnapshot={applySnapshot} restoreSnapshot={restoreSnapshot} replayOnboarding={replayOnboarding} replayTour={replayTour} isbnBatch={isbnBatch} setIsbnBatch={setIsbnBatch} addIsbnStubs={addIsbnStubs} trash={trash} restoreRemoved={restoreRemoved} emptyTrash={emptyTrash} goal={goal} changeGoal={changeGoal} handleImport={handleImport} a11y={a11y} setA11y={setA11y} profiles={profiles} saveProfile={saveProfile} loadProfile={loadProfile} removeProfile={removeProfile} roomLooks={roomLooks} saveRoomLook={saveRoomLook} applyRoomLook={applyRoomLook} removeRoomLook={removeRoomLook} applyArchive={applyArchive} installPrompt={installPrompt} setInstallPrompt={setInstallPrompt} setShowDiagnostics={setShowDiagnostics} askClearLocal={askClearLocal}/>
       :<>
         <div className="library-controls">
-          <div className="filter-pills">{SECTIONS.map(k=><button key={k.value} className={(kindFilter===k.value||(k.value!=='All'&&sectionOf(kindFilter)===k.value))?'on':''} aria-pressed={kindFilter===k.value} onClick={()=>{setKindFilter(k.value);setShowAll(false);navigate('Library',{kind:k.value,replace:true})}}>{t(k.label)}</button>)}</div>
-          {SUBKINDS[sectionOf(kindFilter)]&&<div className="filter-pills sub-pills">{SUBKINDS[sectionOf(kindFilter)].map(k=><button key={k.value} className={kindFilter===k.value?'on':''} aria-pressed={kindFilter===k.value} onClick={()=>{setKindFilter(k.value);setShowAll(false);navigate('Library',{kind:k.value,replace:true})}}>{t(k.label)}</button>)}</div>}
+          <div className="filter-pills">{SECTIONS.map(k=><button key={k.value} className={(kindFilter===k.value||(k.value!=='All'&&sectionOfKind(kindFilter)===k.value))?'on':''} aria-pressed={kindFilter===k.value} onClick={()=>{setKindFilter(k.value);setShowAll(false);navigate('Library',{kind:k.value,replace:true})}}>{t(k.label)}</button>)}</div>
+          {SUBKINDS[sectionOfKind(kindFilter)]&&<div className="filter-pills sub-pills">{SUBKINDS[sectionOfKind(kindFilter)].map(k=><button key={k.value} className={kindFilter===k.value?'on':''} aria-pressed={kindFilter===k.value} onClick={()=>{setKindFilter(k.value);setShowAll(false);navigate('Library',{kind:k.value,replace:true})}}>{t(k.label)}</button>)}</div>}
           <div className="library-tools">
             <button className={`stars-toggle ${starsOnly?'on':''}`} aria-pressed={starsOnly} onClick={()=>setStarsOnly(v=>!v)}><Star size={14} fill={starsOnly?'currentColor':'none'}/> {t('Rated 5★')}</button>
             <label className="sort-select"><ArrowDownUp size={14}/><select value={sort} aria-label={t('Sort by')} onChange={e=>setSort(e.target.value)}>{SORTS.map(o=><option key={o} value={o}>{t(o)}</option>)}</select></label>

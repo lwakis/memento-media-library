@@ -41,5 +41,7 @@ export function useArchivePersistence({ items, shelves, roomConfig }: Archive) {
     writer.schedule()
   }, [items, shelves, roomConfig, writer])
 
+  useEffect(() => () => writer.dispose(), [writer])
+
   return { saveOk, setSaveOk, skipWrite, flushSave: writer.flush }
 }

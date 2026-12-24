@@ -52,6 +52,16 @@ describe('debounced archive writes', () => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
   })
 
+  it('stops listening after dispose', () => {
+    const write = vi.fn()
+    const writer = createDebouncedWriter(write)
+    writer.schedule()
+    writer.dispose()
+    expect(write).toHaveBeenCalledOnce()
+    window.dispatchEvent(new Event('pagehide'))
+    expect(write).toHaveBeenCalledOnce()
+  })
+
   it('a direct flush is harmless when nothing is pending', () => {
     const write = vi.fn()
     const writer = createDebouncedWriter(write)

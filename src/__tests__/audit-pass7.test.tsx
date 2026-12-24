@@ -97,7 +97,7 @@ describe('the crash-only archive export', () => {
     expect(payload.exportedAt).toMatch(/^\d{4}-\d{2}-\d{2}/)
   })
 
-  it('downloads the copy and reports whether it worked', () => {
+  it('downloads the copy and reports whether it worked', async () => {
     const create = vi.fn(() => 'blob:emergency')
     const revoke = vi.fn()
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
@@ -107,7 +107,7 @@ describe('the crash-only archive export', () => {
     localStorage.setItem(EMERGENCY_KEYS.items, '[]')
     expect(emergencyExport()).toBe(true)
     expect(create).toHaveBeenCalledOnce()
-    expect(revoke).toHaveBeenCalledWith('blob:emergency')
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:emergency'), { timeout: 2000 })
     expect(click).toHaveBeenCalledOnce()
     click.mockRestore()
   })

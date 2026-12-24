@@ -1,5 +1,5 @@
 import type { Item, Note } from '../types'
-import { today as localToday } from './dates'
+import { MONTHS, today as localToday } from './dates'
 
 let counter = 0
 
@@ -86,6 +86,5 @@ export function noteSearchText(item: Item): string {
 export function formatNoteDate(added: string): string {
   const [year, month, day] = added.split('-').map(Number)
   if (!year || !month || !day) return added
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  return `${months[month - 1] || ''} ${day}`.trim()
+  return `${MONTHS[month - 1] || ''} ${day}`.trim()
 }

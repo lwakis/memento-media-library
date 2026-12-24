@@ -330,8 +330,13 @@ export function normalizeItem(item: Item): Item {
   }
 }
 
-export function normalizeItems(items: Item[]): Item[] {
-  return items.map(normalizeItem)
+const isItemLike = (value: unknown): value is Item => !!value && typeof value === 'object' && !Array.isArray(value)
+  && typeof (value as Item).id === 'string'
+  && typeof (value as Item).title === 'string'
+  && typeof (value as Item).kind === 'string'
+
+export function normalizeItems(items: unknown): Item[] {
+  return Array.isArray(items) ? items.filter(isItemLike).map(normalizeItem) : []
 }
 
 /** the status an object takes when you start it again */

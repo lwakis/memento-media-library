@@ -40,6 +40,8 @@ describe('lifecycle controls (573, 574, 575, 589)', () => {
     await waitFor(() => expect(localStorage.getItem('memento-items')).toBeNull())
     expect(localStorage.getItem('memento.covers.test')).toBeNull()
     expect(localStorage.getItem('memento-snapshot.1')).toBeNull()
+    expect(localStorage.getItem('memento-snapshot')).toBeNull()
+    expect(localStorage.getItem('memento-onboarding')).toBeNull()
     expect(localStorage.getItem('memento-schema')).toBeNull()
   })
 

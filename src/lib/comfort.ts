@@ -1,3 +1,5 @@
+import { lowPowerDevice } from './device'
+
 /* ------------------------------------------------------------------ */
 /*  Comfort — how much the room is allowed to move.                    */
 /*  A room that breathes is lovely on a fast laptop and unbearable on  */
@@ -20,11 +22,7 @@ export function prefersReducedMotion(): boolean {
  * small devices are called weak, everything else gets the full room.
  */
 export function isWeakDevice(): boolean {
-  if (typeof navigator === 'undefined') return false
-  const cores = Number(navigator.hardwareConcurrency)
-  if (Number.isFinite(cores) && cores > 0 && cores <= 4) return true
-  const memory = Number((navigator as Navigator & { deviceMemory?: number }).deviceMemory)
-  return Number.isFinite(memory) && memory > 0 && memory <= 4
+  return lowPowerDevice()
 }
 
 /**

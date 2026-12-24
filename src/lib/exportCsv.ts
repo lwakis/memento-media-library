@@ -3,7 +3,8 @@ import { latestReading, readingsOf } from './dates'
 
 /** one cell, quoted only when it has to be */
 export function csvCell(value: unknown): string {
-  const text = value === null || value === undefined ? '' : String(value)
+  const raw = value === null || value === undefined ? '' : String(value)
+  const text = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 

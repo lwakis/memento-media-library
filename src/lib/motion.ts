@@ -7,16 +7,11 @@
  * drops its grain and depth of field.
  */
 import { useEffect, useState } from 'react'
+import { prefersReducedMotion } from './comfort'
+
+export { prefersReducedMotion }
 
 const QUERY = '(prefers-reduced-motion: reduce)'
-
-export function prefersReducedMotion(): boolean {
-  try {
-    return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(QUERY).matches
-  } catch {
-    return false
-  }
-}
 
 export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(prefersReducedMotion)

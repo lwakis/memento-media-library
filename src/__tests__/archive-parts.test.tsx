@@ -77,6 +77,13 @@ describe('the notes page with nothing in it', () => {
     expect(document.querySelector('.note-row-meta')?.textContent).toContain('p. 4Quote')
   })
 
+  it('keeps reference buttons out of a nested row button', () => {
+    const noted = item('noted', { notes: [{ id: 'n1', text: 'See [[Dune]]', added: '2026-11-02' }] })
+    render(<NotesBoard items={[noted, item('dune', { title: 'Dune' })]} onOpen={() => {}} />)
+    expect(document.querySelector('button.note-row')).toBeNull()
+    expect(document.querySelector('.note-row button.rich-ref')).toBeTruthy()
+  })
+
   it('opens the object a note came from', async () => {
     const onOpen = vi.fn()
     const user = userEvent.setup()
@@ -84,6 +91,8 @@ describe('the notes page with nothing in it', () => {
     render(<NotesBoard items={[noted]} onOpen={onOpen} />)
     await user.click(document.querySelector('.note-row') as HTMLElement)
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'noted' }))
+    await user.click(screen.getByRole('button', { name: 'Open noted' }))
+    expect(onOpen).toHaveBeenCalledTimes(2)
   })
 })
 

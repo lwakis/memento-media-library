@@ -44,13 +44,15 @@ previous builds on activation and the app shows an **Update** banner when a new 
 
 Open Library and Google Books are queried **in parallel**; Open Library results keep priority in
 the merged list. A single retry happens only when the server answers 429 with `Retry-After`
-(capped at 2 s). Every call carries `X-Request-Id`; `latencyStats()` keeps p50/p95 in memory and
-the Settings → Diagnostics panel can copy them.
+(capped at 2 s). Every call gets a local `requestId` for diagnostics; no custom header is sent
+cross-origin. `latencyStats()` keeps p50/p95 in memory and the Settings → Diagnostics panel can
+copy them.
 
 ## Weak devices and slow links
 
 - `navigator.connection.saveData` or a 2G effective type switches covers to thumbnail URLs.
 - `hardwareConcurrency ≤ 4` or `deviceMemory ≤ 4` disables postprocessing and soft shadows in
-  the 3D room via the `lite` prop.
+  the 3D room via the `lite` prop. A software WebGL renderer (SwiftShader, llvmpipe) gets the
+  same lite path so shader compilation does not stall the first frame.
 - `prefers-reduced-motion` is respected for all keyframe animations.
 - Long lists render 36 items at a time through `useIncremental`.

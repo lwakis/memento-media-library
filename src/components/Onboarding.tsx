@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BookPlus, Download, Flag, Upload, X } from 'lucide-react'
 import { t } from '../lib/i18n'
 import { Dialog } from './ui/Dialog'
@@ -32,6 +32,7 @@ export function Onboarding({
   onGoal: () => void
 }) {
   const [step, setStep] = useState(0)
+  useEffect(() => { if (open) setStep(0) }, [open])
   if (!open) return null
   const current = STEPS[step]
   const Icon = current.icon

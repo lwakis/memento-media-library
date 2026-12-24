@@ -47,6 +47,16 @@ describe('first-run guide', () => {
     expect(p.onAdd).toHaveBeenCalledOnce()
   })
 
+  it('starts from the first step when reopened', () => {
+    const p = props()
+    const { rerender } = render(<Onboarding {...p}/>)
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('dialog', { name: 'Welcome guide' })).toHaveTextContent('2 / 4')
+    rerender(<Onboarding {...p} open={false}/>)
+    rerender(<Onboarding {...p} open/>)
+    expect(screen.getByRole('dialog', { name: 'Welcome guide' })).toHaveTextContent('1 / 4')
+  })
+
   it('exposes the secondary actions and can be skipped', () => {
     const p = props()
     render(<Onboarding {...p}/>)

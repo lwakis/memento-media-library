@@ -92,19 +92,18 @@ describe('http retry and latency', () => {
     expect(calls).toBe(1)
   })
 
-  it('shares one request id between the first attempt and the retry', async () => {
+  it('keeps one request id for the result without sending a custom header', async () => {
     resetRateLimitEvents()
     vi.stubGlobal('crypto', {})
-    const seen: string[] = []
+    const headers: (Record<string, string> | undefined)[] = []
     let calls = 0
     const net: FetchLike = async (_url, init) => {
       calls += 1
-      seen.push(init?.headers?.['X-Request-Id'] ?? '')
+      headers.push(init?.headers)
       return calls === 1 ? reply(429, {}, { 'Retry-After': '0.01' }) : reply(200, {})
     }
     const result = await fetchJsonDetailed(net, 'https://example.test')
-    expect(seen).toHaveLength(2)
-    expect(seen[0]).toBe(seen[1])
+    expect(headers).toEqual([undefined, undefined])
     expect(result.requestId.startsWith('req-')).toBe(true)
   })
 
