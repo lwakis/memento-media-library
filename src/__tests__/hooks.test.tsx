@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useFocusTrap } from '../lib/useFocusTrap'
 import { useIncremental } from '../lib/useIncremental'
+import { useMedia } from '../lib/useMedia'
 import { useCardWindow } from '../hooks/useCardWindow'
 import { MockIntersectionObserver } from '../test/intersection'
 
@@ -115,6 +116,44 @@ describe('useFocusTrap', () => {
     fireEvent.keyDown(node, { key: 'Tab' })
     expect(node).toHaveFocus()
   })
+
+  it('falls back to the first control when the named field is outside the dialog', () => {
+    function Outside() {
+      const ref = useRef<HTMLDivElement>(null)
+      const outside = useRef<HTMLInputElement>(null)
+      useFocusTrap(ref, true, outside)
+      return (
+        <>
+          <input ref={outside} aria-label="Outside field" />
+          <div ref={ref} role="dialog" aria-label="Test dialog"><button>Inside</button></div>
+        </>
+      )
+    }
+    render(<Outside />)
+    expect(screen.getByRole('button', { name: 'Inside' })).toHaveFocus()
+  })
+
+  it('wraps Shift+Tab from outside the dialog to the last control', () => {
+    render(
+      <>
+        <button>Outside</button>
+        <Dialog open onClose={() => {}} />
+      </>,
+    )
+    screen.getByRole('button', { name: 'Outside' }).focus()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Tab', shiftKey: true })
+    expect(screen.getByRole('button', { name: 'Last' })).toHaveFocus()
+  })
+
+  it('keeps the focused control in the tab order even when it reports no size', () => {
+    render(<Dialog open onClose={() => {}} />)
+    const first = screen.getByRole('button', { name: 'First' })
+    Object.defineProperty(first, 'offsetWidth', { configurable: true, value: 0 })
+    Object.defineProperty(first, 'offsetHeight', { configurable: true, value: 0 })
+    first.focus()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Tab', shiftKey: true })
+    expect(screen.getByRole('button', { name: 'Last' })).toHaveFocus()
+  })
 })
 
 function List({ total, resetKey, step }: { total: number; resetKey: string; step?: number }) {
@@ -140,6 +179,13 @@ describe('useIncremental', () => {
     render(<List total={163} resetKey="library" />)
     act(() => MockIntersectionObserver.latest().enter())
     expect(count()).toBe(72)
+  })
+
+  it('ignores an intersection that is not visible', () => {
+    render(<List total={163} resetKey="library" />)
+    const observer = MockIntersectionObserver.latest()
+    act(() => observer.callback([{ isIntersecting: false } as IntersectionObserverEntry], observer as unknown as IntersectionObserver))
+    expect(count()).toBe(36)
   })
 
   it('never shows more than there is', () => {
@@ -168,6 +214,59 @@ describe('useIncremental', () => {
     render(<List total={163} resetKey="library" />)
     expect(count()).toBe(163)
     vi.unstubAllGlobals()
+  })
+
+  it('does nothing when there is no sentinel node', () => {
+    function NoSentinel() {
+      const { shown } = useIncremental(100, 'x')
+      return <span data-testid="count">{shown}</span>
+    }
+    render(<NoSentinel />)
+    expect(count()).toBe(36)
+  })
+})
+
+describe('useMedia', () => {
+  const original = window.matchMedia
+  afterEach(() => {
+    Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: original })
+    vi.restoreAllMocks()
+  })
+
+  it('reads a breakpoint and follows changes', () => {
+    const listeners = new Set<() => void>()
+    const query = {
+      matches: true,
+      addEventListener: vi.fn((_type: string, fn: () => void) => listeners.add(fn)),
+      removeEventListener: vi.fn((_type: string, fn: () => void) => listeners.delete(fn)),
+    }
+    Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: vi.fn(() => query) })
+    const { result, unmount } = renderHook(() => useMedia('(max-width: 760px)'))
+    expect(result.current).toBe(true)
+    act(() => {
+      query.matches = false
+      listeners.forEach((fn) => fn())
+    })
+    expect(result.current).toBe(false)
+    unmount()
+    expect(query.removeEventListener).toHaveBeenCalled()
+  })
+
+  it('falls back to false when matchMedia throws', () => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn(() => { throw new Error('blocked') }),
+    })
+    const { result } = renderHook(() => useMedia('(max-width: 760px)'))
+    expect(result.current).toBe(false)
+  })
+
+  it('tolerates a media query without listener methods', () => {
+    Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: vi.fn(() => ({ matches: true })) })
+    const { result, unmount } = renderHook(() => useMedia('(max-width: 760px)'))
+    expect(result.current).toBe(true)
+    unmount()
   })
 })
 

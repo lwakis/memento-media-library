@@ -39,6 +39,8 @@ describe('audit 127–146: design-system contract', () => {
     expect(coverFallback).not.toContain('unsplash')
     expect(localSpine('Dune', '#9b7955')).toContain('D')
     expect(localSpine('<x>', 'not-a-color')).not.toContain('<x>')
+    expect(localSpine('', '')).toContain('M')
+    expect(localSpine('A B C D', '#fff')).toContain('ABC')
   })
 
   it('keeps one brand path in the SVG and the in-app mark', () => {

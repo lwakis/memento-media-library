@@ -19,6 +19,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   Object.defineProperty(navigator, 'storage', { configurable: true, value: undefined })
   vi.restoreAllMocks()
 })
@@ -42,6 +43,18 @@ describe('the storage estimate in diagnostics', () => {
 
   it('does nothing when the browser has no storage API', () => {
     setStorage(undefined)
+    expect(() => refreshStorageEstimate()).not.toThrow()
+    expect(storageEstimate()).toBeNull()
+  })
+
+  it('defaults missing usage and quota to zero', async () => {
+    setStorage(() => Promise.resolve({} as StorageEstimate))
+    refreshStorageEstimate()
+    await vi.waitFor(() => expect(storageEstimate()).toEqual({ usage: 0, quota: 0 }))
+  })
+
+  it('does nothing when there is no navigator', () => {
+    vi.stubGlobal('navigator', undefined)
     expect(() => refreshStorageEstimate()).not.toThrow()
     expect(storageEstimate()).toBeNull()
   })

@@ -135,6 +135,9 @@ describe('wishlist and search history', () => {
   it('keeps recent searches capped and deduped', () => {
     expect(readHistory()).toEqual([])
     expect(pushHistory('a', [])).toEqual([])
+    expect(pushHistory('  ', ['kept'])).toEqual(['kept'])
+    expect(pushHistory('', ['kept'])).toEqual(['kept'])
+    expect(pushHistory(undefined as unknown as string, ['kept'])).toEqual(['kept'])
     let history: string[] = []
     for (let i = 0; i < 15; i += 1) history = pushHistory(`query ${i}`, history)
     expect(history).toHaveLength(12)
@@ -319,9 +322,14 @@ describe('file handling and commands', () => {
   it('recognises archive files and reads them', async () => {
     expect(isArchiveFile('memento-archive.json')).toBe(true)
     expect(isArchiveFile('room.memento')).toBe(true)
+    expect(isArchiveFile('  archive.JSON  ')).toBe(true)
     expect(isArchiveFile('photo.png')).toBe(false)
+    expect(isArchiveFile('')).toBe(false)
     expect(archiveNameOf('a/b:c.json')).toBe('a-b-c.json')
     expect(archiveNameOf('')).toBe('memento-archive')
+    expect(archiveNameOf('x'.repeat(100))).toHaveLength(80)
+    expect(await readHandedFile(null as unknown as { text: () => Promise<string> })).toBeNull()
+    expect(await readHandedFile({ name: undefined, text: async () => '{}' })).toBeNull()
     expect(await readHandedFile({ name: 'x.txt', text: async () => '{}' })).toBeNull()
     expect(await readHandedFile({ name: 'x.json', text: async () => '{"a":1}' })).toEqual({ name: 'x.json', text: '{"a":1}' })
     expect(await readHandedFile({ name: 'x.json', text: async () => { throw new Error('no') } })).toBeNull()
@@ -332,7 +340,10 @@ describe('file handling and commands', () => {
       { id: 'b', label: 'Toggle theme', hint: 'Dark', group: 'View', run: () => {} },
     ]
     expect(filterCommands(commands, '')).toHaveLength(2)
+    expect(filterCommands(commands, '   ')).toHaveLength(2)
+    expect(filterCommands(commands, undefined as unknown as string)).toHaveLength(2)
     expect(filterCommands(commands, 'theme').map((c) => c.id)).toEqual(['b'])
+    expect(filterCommands(commands, 'DARK').map((c) => c.id)).toEqual(['b'])
     expect(filterCommands(commands, 'library').map((c) => c.id)).toEqual(['a'])
   })
 })

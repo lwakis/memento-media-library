@@ -4,6 +4,8 @@ import { clearList, readList, saveList } from '../lib/listStore'
 import { downloadBlob, downloadText } from '../lib/download'
 import { readFileText } from '../lib/files'
 import { DATA_KEYS, KEYS } from '../lib/keys'
+import { compareBy, SORTS } from '../lib/sorting'
+import { makeItem } from '../test/factories'
 
 const isId = (value: unknown): value is { id: string } =>
   !!value && typeof value === 'object' && typeof (value as { id?: unknown }).id === 'string'
@@ -77,6 +79,47 @@ describe('reading a picked file', () => {
     }
     vi.stubGlobal('FileReader', FailingReader)
     await expect(readFileText(new File(['x'], 'x.txt'))).rejects.toThrow('nope')
+  })
+
+  it('falls back to an empty string and a plain error when the reader gives neither', async () => {
+    class EmptyReader {
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      error: DOMException | null = null
+      result: string | null = null
+      readAsText() {
+        this.onload?.()
+      }
+    }
+    vi.stubGlobal('FileReader', EmptyReader)
+    await expect(readFileText(new File(['x'], 'x.txt'))).resolves.toBe('')
+
+    class ErrorReader extends EmptyReader {
+      override readAsText() {
+        this.onerror?.()
+      }
+    }
+    vi.stubGlobal('FileReader', ErrorReader)
+    await expect(readFileText(new File(['x'], 'x.txt'))).rejects.toThrow('Could not read the file')
+  })
+})
+
+describe('sorting', () => {
+  it('offers every sort and compares by each field', () => {
+    const a = makeItem({ id: 'a', title: 'Alpha', creator: 'Zed', rating: 3, year: '2000', addedAt: '2020-01-01' })
+    const b = makeItem({ id: 'b', title: 'Beta', creator: 'Amy', rating: 5, year: '2010', addedAt: '2021-01-01' })
+    expect(SORTS).toHaveLength(8)
+    expect(compareBy('Title A–Z')(a, b)).toBeLessThan(0)
+    expect(compareBy('Title Z–A')(a, b)).toBeGreaterThan(0)
+    expect(compareBy('Author A–Z')(a, b)).toBeGreaterThan(0)
+    expect(compareBy('Rating high')(a, b)).toBeGreaterThan(0)
+    expect(compareBy('Rating low')(a, b)).toBeLessThan(0)
+    expect(compareBy('Year new')(a, b)).toBeGreaterThan(0)
+    expect(compareBy('Year old')(a, b)).toBeLessThan(0)
+    expect(compareBy('Recently added')(a, b)).toBeGreaterThan(0)
+    expect(compareBy('Recently added')(a, a)).toBe(0)
+    expect(compareBy('Year new')(makeItem({ id: 'c', year: '' }), b)).toBeGreaterThan(0)
+    expect(compareBy('Year old')(makeItem({ id: 'c', year: '' }), b)).toBeLessThan(0)
   })
 })
 
