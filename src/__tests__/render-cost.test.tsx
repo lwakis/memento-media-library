@@ -54,6 +54,9 @@ describe('how often the room draws', () => {
     localStorage.setItem('memento-onboarding', 'done')
     /* a fixed hour keeps the clock tick out of the render count */
     localStorage.setItem('memento-room', JSON.stringify({ hour: 12 }))
+    /* CI runners report few cores; the full-room assertions need a strong device */
+    Object.defineProperty(navigator, 'hardwareConcurrency', { configurable: true, value: 8 })
+    Object.defineProperty(navigator, 'deviceMemory', { configurable: true, value: 8 })
   })
 
   it('skips a render when the archive changes nothing the room can see', () => {
