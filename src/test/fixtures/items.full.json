@@ -1,0 +1,32 @@
+[
+  {
+    "id": "full-1",
+    "title": "Fully Described Book",
+    "kind": "Book",
+    "creator": "A. Writer",
+    "year": "2019",
+    "cover": "https://covers.openlibrary.org/b/id/1-L.jpg",
+    "spine": "#9b7955",
+    "status": "Completed",
+    "rating": 5,
+    "progress": 100,
+    "detail": "A complete card.",
+    "genre": "Fantasy",
+    "genres": ["Fantasy", "Adventure"],
+    "date": "Mar 03",
+    "pages": "300 / 300",
+    "isbn": "9780143127796",
+    "publisher": "A Publisher",
+    "language": "English",
+    "format": "Paperback",
+    "location": "Shelf two",
+    "loanedTo": "Nobody",
+    "price": "18 €",
+    "custom": [{ "label": "Edition", "value": "First" }],
+    "journal": [{ "page": 42, "comment": "The city wakes up here.", "at": "2026-01-04" }],
+    "statusLog": [{ "status": "Reading", "at": "2026-01-01" }, { "status": "Completed", "at": "2026-01-05" }],
+    "tags": ["favourite"],
+    "notes": [{ "id": "n1", "text": "A line I kept.", "at": "2026-01-02" }],
+    "addedAt": "2026-01-01"
+  }
+]

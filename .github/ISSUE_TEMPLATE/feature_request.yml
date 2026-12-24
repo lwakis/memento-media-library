@@ -1,0 +1,52 @@
+name: Feature request
+description: Suggest an improvement or a new capability.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Memento is deliberately local-only: no account, server or cloud sync.
+        Please keep that constraint in mind when describing a feature.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: How would you like it to work?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches or workarounds you have tried.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Archive and library
+        - 3D room
+        - Import and export
+        - Search and filters
+        - Reading goals and notes
+        - PWA and offline
+        - Accessibility and i18n
+        - Documentation and tooling
+        - Other
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and the roadmap/known issues.
+          required: true
+        - label: This feature can work without a backend or account.
+          required: true

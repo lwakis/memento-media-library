@@ -1,0 +1,8 @@
+{
+  "ISBN:9780143127796": {
+    "title": "A Work",
+    "authors": [{ "name": "A. Writer" }],
+    "publishers": [{ "name": "A Publisher" }],
+    "cover": { "large": "https://covers.openlibrary.org/b/id/101-L.jpg" }
+  }
+}

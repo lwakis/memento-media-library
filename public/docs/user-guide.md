@@ -1,0 +1,43 @@
+# Memento user guide
+
+Eight short tasks. Memento runs entirely in one browser; there is no account and no automatic cloud backup.
+
+## 1. Add your first object
+
+Use the `+ Add to archive` button in the header. Give the object a title and a kind (Book, Manga, Comic, Movie, TV Series, Game, Music Album). The other fields are optional. If you paste an ISBN, Memento asks Open Library for the edition and fills the publisher and cover. A duplicate title opens the existing card instead of creating a second copy.
+
+## 2. Import a shelf
+
+**Settings → Bring a shelf over** accepts Goodreads and Letterboxd CSV exports. A preview shows what will be added and what was skipped before you commit. Merging never duplicates an object that is already in the archive.
+
+## 3. Find anything
+
+`⌘K` / `Ctrl K` or `/` opens search. One box searches titles, creators, series, tags, genres, ISBN, notes and quotes. Results are split into objects and lines you kept. The query lives in the address: `#/search?q=dune` can be pasted into a message.
+
+## 4. Filter and sort the library
+
+Open **Library** and use the section pills (All, Books & Manga, Films & TV, Games, Music), then the year, genre, shelf, status, tag and 5★ filters. The sort select has eight options. Everything is written into the hash address, so reload and Back restore the same view. **Saved views** in the filter row keeps a combination under a name.
+
+## 5. Track reading
+
+On Home, the goal card shows the yearly target. You can add page, minute and series targets and choose which kinds count. On an object card use `+10 pages` and `Mark finished`; the status history keeps the trail. The journal on the card pins a thought to a page number.
+
+## 6. Make a backup
+
+**Settings → Export archive** downloads a JSON file with objects, shelves and the room. Do this regularly — it is the only real backup. CSV exports are available for the library, reading history, Goodreads and Letterboxd. The compact banner at the top of every screen reminds you when 30 days have passed; **Later** hides it for the session.
+
+## 7. Restore or move to another device
+
+On the new device, open **Settings → Import archive…** and pick the JSON file. If this browser already holds objects, the dialog asks you to choose: **Merge instead** keeps both copies, **Replace library** discards the current one. Nothing is overwritten without that choice.
+
+If you changed something by mistake inside the same browser, use **Recently removed → Restore**. Removed objects stay there for 30 days, and **Empty trash** clears the tray after a confirmation that offers Undo for 12 seconds. **Restore latest snapshot** brings back the last daily copy; three restore points are listed when more than one exists. Snapshots survive a reset inside the app, but not a wiped browser profile.
+
+## 8. Make it yours
+
+**Settings** holds the light/dark theme, language (English/Russian), text size (90–120%), edition fields, custom fields and the reading goal. The sidebar collapses; on a phone, use the bottom bar and the **More** sheet. `?` lists all keyboard shortcuts, `Esc` closes a dialog, and arrow keys walk the library grid. The 3D room keeps its own atmosphere controls behind **Atmosphere mode**. **Interface language** switches the shell between English and Russian; your own titles and notes stay untouched.
+
+## Where to get help
+
+- [Known issues](../KNOWN_ISSUES.md) — limitations and workarounds.
+- [About](http://localhost:5173/#/about) in the app — where data and covers come from.
+- [Changelog](../CHANGELOG.md) — what changed in 1.1.0.
