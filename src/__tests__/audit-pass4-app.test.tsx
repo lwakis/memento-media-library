@@ -38,7 +38,7 @@ describe('the documentation pass in the running app', () => {
     render(<App/>)
     fireEvent.click(within(document.querySelector('.sidebar') as HTMLElement).getByRole('button', { name: 'Settings' }))
     for (const name of ['Export CSV', 'Reading history', 'Goodreads CSV', 'Letterboxd CSV']) {
-      fireEvent.click(screen.getByRole('button', { name }))
+      fireEvent.click(await screen.findByRole('button', { name }))
     }
     expect(create).toHaveBeenCalledTimes(4)
     await waitFor(() => expect(revoke).toHaveBeenCalledTimes(4), { timeout: 2000 })

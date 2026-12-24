@@ -3,6 +3,13 @@
 All notable changes to Memento are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow Semantic Versioning.
 
 ## [Unreleased]
+### Changed — optimization pass
+
+- `RoomPanel`, `SettingsPage` and `ItemSheet` load as separate chunks, so the shell no longer carries the room controls, settings or add/edit form on first paint.
+- Post-processing lives in its own lazy `RoomEffects` chunk; the lite room path never requests it.
+- `useCardWindow` coalesces scroll and resize work into one animation frame and caches grid metrics until the layout changes.
+- Bundle after the pass: shell 97.0 KiB gzip, Room3D 29.9 KiB, post-processing 19.9 KiB, CSS 28.4 KiB.
+
 ### Fixed — technical review
 
 - External lookups no longer send `X-Request-Id` cross-origin, so Open Library and cover requests pass CORS preflight; the request id stays local for diagnostics.

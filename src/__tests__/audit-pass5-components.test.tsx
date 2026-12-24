@@ -9,6 +9,7 @@ const seed = (values: Record<string, string>) => Object.entries(values).forEach(
 
 async function toSettings(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: /Settings/i }))
+  await waitFor(() => expect(document.querySelector('.settings-card:not([aria-busy])')).toBeInTheDocument(), { timeout: 5000 })
 }
 
 beforeEach(() => { localStorage.clear(); localStorage.setItem('memento-onboarding', 'done') })

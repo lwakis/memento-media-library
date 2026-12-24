@@ -18,6 +18,7 @@ const setup = () => ({ user: userEvent.setup(), ...render(<App/>) })
 
 const go = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
   await user.click(within(document.querySelector('.sidebar') as HTMLElement).getByRole('button', { name: label }))
+  if (label === 'Settings') await waitFor(() => expect(document.querySelector('.settings-card:not([aria-busy])')).toBeInTheDocument(), { timeout: 5000 })
 }
 
 const toastText = () => document.querySelector('.toast-stack')?.textContent ?? ''
@@ -170,7 +171,7 @@ describe('the settings page', () => {
     /* the typing helper installs its own clipboard, so spy after it */
     const writeText = vi.spyOn(navigator.clipboard, 'writeText')
     await go(user, 'Settings')
-    await user.click(screen.getByRole('button', { name: 'Diagnostics' }))
+    await user.click(await screen.findByRole('button', { name: 'Diagnostics' }))
     const dialog = await screen.findByRole('dialog', { name: 'Diagnostics' })
     expect(dialog.querySelector('pre')?.textContent).toContain('version')
     await user.click(within(dialog).getByRole('button', { name: 'Copy diagnostics' }))
@@ -217,7 +218,7 @@ describe('the settings page', () => {
     const { user } = setup()
     await waitFor(() => expect(localStorage.getItem('memento-snapshot')).toBeTruthy())
     await go(user, 'Settings')
-    await user.click(screen.getByRole('button', { name: /Restore latest snapshot/ }))
+    await user.click(await screen.findByRole('button', { name: /Restore latest snapshot/ }))
     const dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: 'Restore snapshot' }))
     await waitFor(() => expect(toastText()).toContain('Snapshot restored'))
@@ -227,7 +228,11 @@ describe('the settings page', () => {
     const { user } = setup()
     await go(user, 'Settings')
     const payload = { items: [{ ...initialItems[0], id: 'extra', title: 'Extra' }], shelves: [] }
-    const input = document.querySelector('.archive-import input') as HTMLInputElement
+    const input = await waitFor(() => {
+      const el = document.querySelector('.archive-import input')
+      expect(el).not.toBeNull()
+      return el as HTMLInputElement
+    })
     fireEvent.change(input, { target: { files: [new File([JSON.stringify(payload)], 'archive.json', { type: 'application/json' })] } })
     await user.click(await screen.findByRole('button', { name: 'Merge instead' }))
     await waitFor(() => expect(toastText()).toContain('1 new'))
@@ -282,7 +287,7 @@ describe('the settings page', () => {
     try {
       const { user } = setup()
       await go(user, 'Settings')
-      fireEvent.change(screen.getByLabelText('Interface language'), { target: { value: 'ru' } })
+      fireEvent.change(await screen.findByLabelText('Interface language'), { target: { value: 'ru' } })
       await waitFor(() => expect(localStorage.getItem('memento-language')).toBe('ru'))
       expect(within(document.querySelector('.sidebar') as HTMLElement).getByRole('button', { name: 'Библиотека' })).toBeInTheDocument()
     } finally {
@@ -303,7 +308,7 @@ describe('the settings page', () => {
   it('does not call a library saved when the browser refuses to keep it', async () => {
     const { user } = setup()
     await go(user, 'Settings')
-    fireEvent.change(screen.getByLabelText('Library name'), { target: { value: 'Huge' } })
+    fireEvent.change(await screen.findByLabelText('Library name'), { target: { value: 'Huge' } })
     const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota') })
     try {
       await user.click(screen.getByRole('button', { name: /Save this library as/ }))

@@ -1,8 +1,6 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, OrbitControls, SoftShadows } from '@react-three/drei'
-import { Bloom, DepthOfField, EffectComposer, Noise, Vignette } from '@react-three/postprocessing'
-import { BlendFunction } from 'postprocessing'
 import * as THREE from 'three'
 import type { Item, Shelf } from './types'
 import { hasWebGL } from './lib/webgl'
@@ -21,6 +19,8 @@ import { Cat, Hearth, Lighting, LittleThings, Room, Turntable } from './room/fur
 import { CASE, CASE_GAP, CabinetRun, cabinetDims } from './room/case'
 export { smallShiftAfterDrag } from './room/furniture'
 export { bookDims } from './room/books'
+
+const RoomEffects = lazy(() => import('./room/RoomEffects').then((m) => ({ default: m.RoomEffects })))
 
 function CameraRig({
   cabinets,
@@ -430,17 +430,10 @@ function Room3D({
         focusDim={focusDim}
         still={still}
       />
-      {lite ? null : calm || still ? (
-        <EffectComposer multisampling={0}>
-          <Vignette offset={0.3} darkness={0.36} />
-        </EffectComposer>
-      ) : (
-        <EffectComposer multisampling={0}>
-          <Bloom mipmapBlur intensity={0.22} luminanceThreshold={0.95} luminanceSmoothing={0.12} radius={0.36} />
-          {compact ? <></> : <DepthOfField focusDistance={0.02} focalLength={0.026} bokehScale={0.9} />}
-          <Vignette offset={0.3} darkness={0.42} />
-          <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.028} />
-        </EffectComposer>
+      {lite ? null : (
+        <Suspense fallback={null}>
+          <RoomEffects calm={calm} compact={compact} still={still} />
+        </Suspense>
       )}
     </Canvas>
   )

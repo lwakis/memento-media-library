@@ -55,7 +55,11 @@ describe('the room shell', () => {
   it('splits the panel into three tabs', async () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Customize' }))
-    const panel = document.querySelector('.customize-panel') as HTMLElement
+    const panel = await waitFor(() => {
+      const el = document.querySelector('.customize-panel')
+      expect(el).not.toBeNull()
+      return el as HTMLElement
+    })
 
     expect(within(panel).getByRole('tab', { name: 'The bookcase' })).toHaveAttribute('aria-selected', 'true')
     expect(within(panel).getByText('START FROM A PRESET')).toBeInTheDocument()
@@ -72,7 +76,7 @@ describe('the room shell', () => {
   it('undoes a preset, and says so', async () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Customize' }))
-    const undo = screen.getByRole('button', { name: 'Undo the last change' })
+    const undo = await screen.findByRole('button', { name: 'Undo the last change' })
     expect(undo).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: /White minimal/ }))
@@ -99,7 +103,11 @@ describe('the room shell', () => {
   it('lets the books stand airy when asked', async () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Customize' }))
-    const panel = document.querySelector('.customize-panel') as HTMLElement
+    const panel = await waitFor(() => {
+      const el = document.querySelector('.customize-panel')
+      expect(el).not.toBeNull()
+      return el as HTMLElement
+    })
     await user.click(within(panel).getByRole('tab', { name: 'The shelves' }))
     await user.click(within(panel).getByRole('button', { name: 'Airy' }))
     await waitFor(() => expect(stored<typeof DEFAULT_ROOM>('memento-room').arrangement).toBe('airy'))
@@ -108,7 +116,11 @@ describe('the room shell', () => {
   it('drags the cabinet height', async () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Customize' }))
-    const panel = document.querySelector('.customize-panel') as HTMLElement
+    const panel = await waitFor(() => {
+      const el = document.querySelector('.customize-panel')
+      expect(el).not.toBeNull()
+      return el as HTMLElement
+    })
     fireEvent.change(within(panel).getByLabelText('Bookcase height'), { target: { value: '1.1' } })
     await waitFor(() => expect(stored<typeof DEFAULT_ROOM>('memento-room').caseA.height).toBeCloseTo(1.1))
   })
@@ -116,7 +128,11 @@ describe('the room shell', () => {
   it('cycles every figure and wraps back to letting the shelf choose', async () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Customize' }))
-    const panel = document.querySelector('.customize-panel') as HTMLElement
+    const panel = await waitFor(() => {
+      const el = document.querySelector('.customize-panel')
+      expect(el).not.toBeNull()
+      return el as HTMLElement
+    })
     await user.click(within(panel).getByRole('tab', { name: 'The shelves' }))
     const pick = within(panel).getByRole('button', { name: 'Figure 1' })
     expect(pick).toHaveTextContent('✦')

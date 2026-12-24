@@ -35,7 +35,7 @@ describe('new features in the running app', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: vi.fn().mockResolvedValue('9780131103627') } })
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: /Add to archive/ }))
-    fireEvent.click(screen.getByRole('button', { name: /Paste from clipboard/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Paste from clipboard/ }))
     await waitFor(() => expect((screen.getByLabelText('ISBN') as HTMLInputElement).value).toBe('9780131103627'))
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: vi.fn().mockRejectedValue(new Error('no')) } })
     fireEvent.click(screen.getByRole('button', { name: /Paste from clipboard/ }))
@@ -64,7 +64,7 @@ describe('new features in the running app', () => {
     fireEvent.click(screen.getByRole('button', { name: /Library/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Dune' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Dune Messiah' } })
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }), { target: { value: 'Dune Messiah' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(localStorage.getItem('memento-items')).toContain('Dune Messiah'))
     fireEvent.keyDown(window, { key: 'p', ctrlKey: true })
@@ -181,12 +181,16 @@ describe('new features in the running app', () => {
 
   it('stamps a new arrival with the local day, even just after midnight', async () => {
     seedLibrary()
-    vi.useFakeTimers()
+    vi.useFakeTimers({ toFake: ['Date'] })
     try {
       vi.setSystemTime(new Date(2026, 11, 19, 0, 30))
       render(<App />)
       fireEvent.click(screen.getByRole('button', { name: /Add to archive/ }))
-      const form = document.querySelector('.form-modal') as HTMLElement
+      const form = await waitFor(() => {
+        const el = document.querySelector('.form-modal')
+        expect(el).not.toBeNull()
+        return el as HTMLElement
+      })
       fireEvent.change(within(form).getByLabelText('Title'), { target: { value: 'Midnight Book' } })
       fireEvent.click(within(form).getByRole('button', { name: /Add to archive/ }))
       await act(async () => { await Promise.resolve() })

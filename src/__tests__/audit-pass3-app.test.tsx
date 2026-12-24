@@ -15,6 +15,7 @@ const setup = () => ({ user: userEvent.setup(), ...render(<App/>) })
 
 const go = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
   await user.click(within(document.querySelector('.sidebar') as HTMLElement).getByRole('button', { name: label }))
+  if (label === 'Settings') await waitFor(() => expect(document.querySelector('.settings-card:not([aria-busy])')).toBeInTheDocument(), { timeout: 5000 })
 }
 
 describe('the second audit, closed in the running app', () => {
@@ -45,7 +46,7 @@ describe('the second audit, closed in the running app', () => {
     const { user } = setup()
     localStorage.setItem('memento-font-scale', '120')
     await go(user, 'Settings')
-    fireEvent.change(screen.getByLabelText('Interface language'), { target: { value: 'ru' } })
+    fireEvent.change(await screen.findByLabelText('Interface language'), { target: { value: 'ru' } })
     await user.click(screen.getByRole('button', { name: 'Очистить данные' }))
     const dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: 'Очистить данные' }))
@@ -57,7 +58,7 @@ describe('the second audit, closed in the running app', () => {
   it('translates the shell when Russian is chosen', async () => {
     const { user } = setup()
     await go(user, 'Settings')
-    fireEvent.change(screen.getByLabelText('Interface language'), { target: { value: 'ru' } })
+    fireEvent.change(await screen.findByLabelText('Interface language'), { target: { value: 'ru' } })
     expect(within(document.querySelector('.sidebar') as HTMLElement).getByRole('button', { name: 'Библиотека' })).toBeInTheDocument()
     expect(screen.getByLabelText('Поиск по коллекции')).toBeInTheDocument()
   })

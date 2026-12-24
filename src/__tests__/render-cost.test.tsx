@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { isValidElement, type ReactNode } from 'react'
+import { Suspense, isValidElement, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Room3D from '../Room3D'
+import { RoomEffects } from '../room/RoomEffects'
 import App from '../App'
 import { DEFAULT_ROOM } from '../room/config'
 import { initialItems } from '../data/collection'
@@ -44,7 +45,8 @@ const knobs = (node: ReactNode, found: string[] = []): string[] => {
   return found
 }
 
-const chain = (props: Record<string, unknown>) => knobs((props.children as ReactNode[])[2])
+const chain = (props: { calm?: boolean; compact?: boolean; still?: boolean } = {}) =>
+  knobs(RoomEffects({ calm: false, compact: false, still: false, ...props }))
 
 describe('how often the room draws', () => {
   beforeEach(() => {
@@ -77,7 +79,11 @@ describe('how often the room draws', () => {
     await waitFor(() => expect(canvas.renders).toBe(1), { timeout: 15000 })
 
     fireEvent.click(screen.getByRole('button', { name: /Add to archive/ }))
-    const form = document.querySelector('.form-modal') as HTMLElement
+    const form = await waitFor(() => {
+      const el = document.querySelector('.form-modal')
+      expect(el).not.toBeNull()
+      return el as HTMLElement
+    })
     fireEvent.change(within(form).getByLabelText('Title'), { target: { value: 'Piranesi' } })
     fireEvent.change(within(form).getByLabelText('Author / creator'), { target: { value: 'Susanna Clarke' } })
     fireEvent.change(within(form).getByLabelText('Year'), { target: { value: '2020' } })
@@ -87,30 +93,35 @@ describe('how often the room draws', () => {
   })
 
   it('puts the cheaper post-processing chain on a calm or small screen', () => {
-    const view = render(room())
-    const full = chain(canvas.props[0])
+    const full = chain()
     expect(full).toContain('luminanceThreshold')
     expect(full).toContain('premultiply')
     expect(full).toContain('darkness')
     expect(full).toContain('focusDistance')
 
-    view.rerender(room({ config: { ...DEFAULT_ROOM, calm: true } }))
-    const calm = chain(canvas.props[1])
+    const calm = chain({ calm: true })
     expect(calm).toContain('darkness')
     expect(calm).not.toContain('luminanceThreshold')
     expect(calm).not.toContain('premultiply')
 
+    const still = chain({ still: true })
+    expect(still).toContain('darkness')
+    expect(still).not.toContain('luminanceThreshold')
+
     /* a phone gets the vignette and bloom but no depth of field */
-    const width = window.innerWidth
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 500 })
-    try {
-      view.rerender(room({ items: items.slice(0, 2) }))
-      const phone = chain(canvas.props[2])
-      expect(phone).toContain('luminanceThreshold')
-      expect(phone).not.toContain('focusDistance')
-    } finally {
-      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
-    }
+    const phone = chain({ compact: true })
+    expect(phone).toContain('luminanceThreshold')
+    expect(phone).not.toContain('focusDistance')
+  })
+
+  it('keeps the post-processing chunk off the lite room', () => {
+    const view = render(room({ lite: true }))
+    const liteChildren = canvas.props[0].children as ReactNode[]
+    expect(liteChildren.some((child) => isValidElement(child) && child.type === Suspense)).toBe(false)
+
+    view.rerender(room())
+    const fullChildren = canvas.props[1].children as ReactNode[]
+    expect(fullChildren.some((child) => isValidElement(child) && child.type === Suspense)).toBe(true)
   })
 
   it('asks for a sharper canvas when the room is lively', () => {

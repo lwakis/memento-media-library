@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -194,33 +194,60 @@ describe('useCardWindow', () => {
     expect(document.querySelectorAll('.media-card').length).toBe(end - start)
   })
 
-  it('moves the window down when the grid scrolls out of view', () => {
+  it('moves the window down when the grid scrolls out of view', async () => {
     render(<Window total={5000} resetKey="library" />)
     const before = windowText()
     const grid = screen.getByTestId('grid')
     vi.spyOn(grid, 'getBoundingClientRect').mockReturnValue({ top: -4000, bottom: -3000, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) })
     act(() => { window.dispatchEvent(new Event('scroll')) })
-    expect(windowText()).not.toBe(before)
+    await waitFor(() => expect(windowText()).not.toBe(before))
     expect(Number(windowText()!.split(':')[0])).toBeGreaterThan(0)
   })
 
-  it('re-measures when the filter changes', () => {
+  it('coalesces scroll events into one measurement per frame', async () => {
+    render(<Window total={5000} resetKey="library" />)
+    const grid = screen.getByTestId('grid')
+    const rect = vi.spyOn(grid, 'getBoundingClientRect').mockReturnValue({ top: -4000, bottom: -3000, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) })
+    act(() => {
+      window.dispatchEvent(new Event('scroll'))
+      window.dispatchEvent(new Event('scroll'))
+      window.dispatchEvent(new Event('scroll'))
+    })
+    await waitFor(() => expect(Number(windowText()!.split(':')[0])).toBeGreaterThan(0))
+    expect(rect).toHaveBeenCalledTimes(1)
+  })
+
+  it('re-reads the grid layout after a resize', async () => {
+    render(<Window total={5000} resetKey="library" />)
+    const style = vi.spyOn(window, 'getComputedStyle')
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    await waitFor(() => expect(style).toHaveBeenCalled())
+  })
+
+  it('cancels a pending measurement when it unmounts', () => {
+    const { unmount } = render(<Window total={5000} resetKey="library" />)
+    act(() => { window.dispatchEvent(new Event('scroll')) })
+    unmount()
+  })
+
+  it('re-measures when the filter changes', async () => {
     const { rerender } = render(<Window total={5000} resetKey="all" />)
     const grid = screen.getByTestId('grid')
     const rect = vi.spyOn(grid, 'getBoundingClientRect').mockReturnValue({ top: -4000, bottom: -3000, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) })
     act(() => { window.dispatchEvent(new Event('scroll')) })
-    expect(Number(windowText()!.split(':')[0])).toBeGreaterThan(0)
+    await waitFor(() => expect(Number(windowText()!.split(':')[0])).toBeGreaterThan(0))
     /* a new filter re-measures from the grid's current position */
     rect.mockReturnValue({ top: 0, bottom: 1000, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) })
     rerender(<Window total={5000} resetKey="manga" />)
     expect(Number(windowText()!.split(':')[0])).toBe(0)
   })
 
-  it('takes an overscan in rows', () => {
+  it('takes an overscan in rows', async () => {
     const { rerender } = render(<Window total={5000} resetKey="short" overscan={0} />)
     const grid = screen.getByTestId('grid')
     vi.spyOn(grid, 'getBoundingClientRect').mockReturnValue({ top: -3000, bottom: -2000, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) })
     act(() => { window.dispatchEvent(new Event('scroll')) })
+    await waitFor(() => expect(Number(windowText()!.split(':')[0])).toBeGreaterThan(0))
     const tight = Number(windowText()!.split(':')[0])
     rerender(<Window total={5000} resetKey="short" overscan={4} />)
     const loose = Number(windowText()!.split(':')[0])

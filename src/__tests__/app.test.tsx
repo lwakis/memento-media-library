@@ -82,6 +82,7 @@ const go = async (user: ReturnType<typeof userEvent.setup>, name: string | RegEx
     return
   }
   await user.click(within(sidebar).getByRole('button', { name }))
+  if (name === 'Settings') await waitFor(() => expect(document.querySelector('.settings-card:not([aria-busy])')).toBeInTheDocument(), { timeout: 5000 })
 }
 
 describe('the shell', () => {
@@ -318,7 +319,7 @@ describe('the item card', () => {
     await openCard(user, /^Dune/)
     await user.click(screen.getByRole('button', { name: 'Edit details' }))
 
-    const title = screen.getByLabelText('Title')
+    const title = await screen.findByLabelText('Title')
     await user.clear(title)
     await user.type(title, 'Dune Messiah')
     await user.click(screen.getByRole('button', { name: /Save changes/ }))
@@ -390,7 +391,11 @@ describe('growing the archive', () => {
   const openAdd = async (user: ReturnType<typeof userEvent.setup>) => {
     const topbar = document.querySelector('.topbar') as HTMLElement
     await user.click(within(topbar).getByRole('button', { name: /Add to archive/ }))
-    return document.querySelector('.form-modal') as HTMLElement
+    return waitFor(() => {
+      const form = document.querySelector('.form-modal')
+      expect(form).not.toBeNull()
+      return form as HTMLElement
+    })
   }
 
   it('adds an object and puts it on the reading shelf', async () => {
@@ -630,7 +635,7 @@ describe('the look of the place', () => {
   it('switches to the dark room from Settings and remembers it', async () => {
     const { user } = setup()
     await go(user, 'Settings')
-    await user.click(screen.getByRole('button', { name: /Walnut after dark/ }))
+    await user.click(await screen.findByRole('button', { name: /Walnut after dark/ }))
 
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(localStorage.getItem('memento-theme')).toBe('dark')
@@ -641,7 +646,7 @@ describe('the look of the place', () => {
   it('switches back to daylight', async () => {
     const { user } = setup()
     await go(user, 'Settings')
-    await user.click(screen.getByRole('button', { name: /Walnut after dark/ }))
+    await user.click(await screen.findByRole('button', { name: /Walnut after dark/ }))
     await user.click(screen.getByRole('button', { name: /Walnut daylight/ }))
     expect(document.documentElement.dataset.theme).toBe('light')
     expect(screen.getByText(/daylight walnut theme/)).toBeInTheDocument()
@@ -686,7 +691,11 @@ describe('taking the archive with you', () => {
       items: [initialItems[0]],
       shelves: [{ id: 'only', name: 'Only shelf', subtitle: '', ids: ['dune'], tone: 'walnut' }],
     }
-    const input = document.querySelector('.archive-import input') as HTMLInputElement
+    const input = await waitFor(() => {
+      const el = document.querySelector('.archive-import input')
+      expect(el).not.toBeNull()
+      return el as HTMLInputElement
+    })
     fireEvent.change(input, { target: { files: [new File([JSON.stringify(payload)], 'archive.json', { type: 'application/json' })] } })
 
     await user.click(await screen.findByRole('button', { name: 'Replace library' }))
@@ -698,7 +707,11 @@ describe('taking the archive with you', () => {
   it('accepts a bare array of objects', async () => {
     const { user } = setup()
     await go(user, 'Settings')
-    const input = document.querySelector('.archive-import input') as HTMLInputElement
+    const input = await waitFor(() => {
+      const el = document.querySelector('.archive-import input')
+      expect(el).not.toBeNull()
+      return el as HTMLInputElement
+    })
     fireEvent.change(input, { target: { files: [new File([JSON.stringify([initialItems[0], initialItems[1]])], 'old.json')] } })
     await user.click(await screen.findByRole('button', { name: 'Replace library' }))
     await waitFor(() => expect(toastText()).toContain('Imported 2 objects'))
@@ -709,7 +722,11 @@ describe('taking the archive with you', () => {
   it('refuses a file that is not an archive', async () => {
     const { user } = setup()
     await go(user, 'Settings')
-    const input = document.querySelector('.archive-import input') as HTMLInputElement
+    const input = await waitFor(() => {
+      const el = document.querySelector('.archive-import input')
+      expect(el).not.toBeNull()
+      return el as HTMLInputElement
+    })
     fireEvent.change(input, { target: { files: [new File(['just words'], 'notes.txt')] } })
     await waitFor(() => expect(toastText()).toContain('That file is not a Memento archive'))
     expect(stored<typeof initialItems>('memento-items')).toHaveLength(initialItems.length)
@@ -719,7 +736,7 @@ describe('taking the archive with you', () => {
     localStorage.setItem('memento-items', '[]')
     const { user } = setup()
     await go(user, 'Settings')
-    await user.click(screen.getByRole('button', { name: /Restore sample/ }))
+    await user.click(await screen.findByRole('button', { name: /Restore sample/ }))
     await waitFor(() => expect(toastText()).toContain('Sample archive restored'))
     expect(stored<typeof initialItems>('memento-items')).toHaveLength(initialItems.length)
   })
@@ -751,7 +768,7 @@ describe('an empty archive', () => {
     const { user } = setup()
     await go(user, 'Home')
     await user.click(screen.getByRole('button', { name: /Add your first object/ }))
-    expect(screen.getByRole('heading', { name: 'What are we adding?' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'What are we adding?' })).toBeInTheDocument()
   })
 
   it('brings the sample archive back from the welcome card', async () => {
@@ -774,7 +791,11 @@ describe('an empty archive', () => {
 describe('making the room yours', () => {
   const openPanel = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(screen.getByRole('button', { name: 'Customize' }))
-    return document.querySelector('.customize-panel') as HTMLElement
+    return waitFor(() => {
+      const panel = document.querySelector('.customize-panel')
+      expect(panel).not.toBeNull()
+      return panel as HTMLElement
+    })
   }
   /* the panel is three tabs now, so a test walks to the right one like a person */
   const panelTab = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
@@ -1031,7 +1052,11 @@ describe('the flat pages', () => {
   it('covers the remaining room controls', async () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Customize' }))
-    const panel = document.querySelector('.customize-panel') as HTMLElement
+    const panel = await waitFor(() => {
+      const el = document.querySelector('.customize-panel')
+      expect(el).not.toBeNull()
+      return el as HTMLElement
+    })
 
     await user.click(within(panel).getByRole('button', { name: 'Two bookcases' }))
     await user.click(within(panel).getByRole('button', { name: 'Left bookcase' }))
@@ -1238,7 +1263,11 @@ describe('bringing a shelf over', () => {
 describe('a room with more to play with', () => {
   const openPanel = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(screen.getByRole('button', { name: 'Customize' }))
-    return document.querySelector('.customize-panel') as HTMLElement
+    return waitFor(() => {
+      const panel = document.querySelector('.customize-panel')
+      expect(panel).not.toBeNull()
+      return panel as HTMLElement
+    })
   }
   /* the panel is three tabs now, so a test walks to the right one like a person */
   const panelTab = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
@@ -1414,7 +1443,11 @@ describe('the rituals you can set', () => {
   const room = () => stored<Record<string, any>>('memento-room')
   const openPanel = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(screen.getByRole('button', { name: 'Customize' }))
-    return document.querySelector('.customize-panel') as HTMLElement
+    return waitFor(() => {
+      const panel = document.querySelector('.customize-panel')
+      expect(panel).not.toBeNull()
+      return panel as HTMLElement
+    })
   }
   const panelTab = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
     const panel = document.querySelector('.customize-panel') as HTMLElement
@@ -1514,7 +1547,11 @@ describe('the shape of the shelves', () => {
   const room = () => stored<Record<string, any>>('memento-room')
   const openShelves = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(screen.getByRole('button', { name: 'Customize' }))
-    const panel = document.querySelector('.customize-panel') as HTMLElement
+    const panel = await waitFor(() => {
+      const el = document.querySelector('.customize-panel')
+      expect(el).not.toBeNull()
+      return el as HTMLElement
+    })
     await user.click(within(panel).getByRole('tab', { name: 'The shelves' }))
     return panel
   }
