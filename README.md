@@ -2,7 +2,7 @@
 
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
 [![Node.js >= 20.19](https://img.shields.io/badge/node-%3E%3D20.19-339933.svg)](package.json)
-[![Tests: 813 passing](https://img.shields.io/badge/tests-813%20passing-brightgreen.svg)](#test)
+[![Tests: 860 passing](https://img.shields.io/badge/tests-860%20passing-brightgreen.svg)](#test)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 A React + TypeScript web app for a personal media archive, built around a full 3D room with a real bookcase. The library holds more than a hundred and sixty real books, films, games and records, each with its own cover artwork, its own labels, and — for the ones that earned it — the lines you kept from them.
@@ -45,7 +45,7 @@ npm run preview
 | `npm run dev` | Vite dev server |
 | `npm run build` | Type-check and build `dist/` |
 | `npm run preview` | Serve the production build locally |
-| `npm test` | Unit tests (813) |
+| `npm test` | Unit tests (860) |
 | `npm run test:coverage` | Unit tests with V8 coverage gates |
 | `npm run test:e2e` | Playwright scenarios (reuses a cached Chromium when available) |
 | `npm run check` | Build + coverage gates |
@@ -57,11 +57,11 @@ npm run preview
 ## Test
 
 ```bash
-npm test           # 813 tests, about 2 minutes (the scene renders every preset and finish)
+npm test           # 860 tests, about 2 minutes (the scene renders every preset and finish)
 npm run test:coverage
 ```
 
-Fifty-three suites run in jsdom through Vitest and Testing Library:
+Fifty-five suites run in jsdom through Vitest and Testing Library:
 
 | Suite | What it holds down |
 | --- | --- |
@@ -106,7 +106,7 @@ Fifty-three suites run in jsdom through Vitest and Testing Library:
 | `audit-pass4-app.test.tsx` | onboarding, build identity and every documented export button in the running app |
 | `e2e/*.spec.ts` | real-browser smoke, deep links, Russian locale, corrupt storage, offline cache, import and onboarding |
 
-Coverage is measured with V8 and gated in `vite.config.ts` at 95% statements, 95% lines, 90% branches and 90% functions, with tighter floors for `src/lib` (100% functions), `src/components` (100% functions, 85% branches) and `src/data` (100% on every count). The current run reports **96.23% statements, 90.48% branches, 96.04% functions and 98.86% lines**. The only part not exercised is mounting a real `<Canvas>` — the local headless environment has no GPU, so the scene graph is rendered headlessly and the WebGL fallback is tested instead. Playwright smoke tests in `e2e/` exercise the real browser bundle. The headless renderer's WebGL stub returns nothing from `createFramebuffer`, which three then uses as a `WeakMap` key; `scene.test.tsx` hands it a fresh object per call, so the shadows' offscreen pass runs instead of throwing inside `useFrame`.
+Coverage is measured with V8 and gated in `vite.config.ts` at 95% statements, 95% lines, 90% branches and 90% functions, with tighter floors for `src/lib` (100% functions), `src/components` (100% functions, 85% branches) and `src/data` (100% on every count). The current run reports **96.21% statements, 91.07% branches, 95.9% functions and 98.77% lines**. The only part not exercised is mounting a real `<Canvas>` — the local headless environment has no GPU, so the scene graph is rendered headlessly and the WebGL fallback is tested instead. Playwright smoke tests in `e2e/` exercise the real browser bundle. The headless renderer's WebGL stub returns nothing from `createFramebuffer`, which three then uses as a `WeakMap` key; `scene.test.tsx` hands it a fresh object per call, so the shadows' offscreen pass runs instead of throwing inside `useFrame`.
 
 ## The second audit, closed
 
@@ -132,7 +132,7 @@ The third audit (items 761–779) is closed in [docs/audits/audit-761-779.md](do
 - **README** no longer contradicts itself; numbers are generated from the current build and every claim has a source.
 - **Contributor and user docs** are separated: [CONTRIBUTING.md](CONTRIBUTING.md), [docs/user-guide.md](docs/user-guide.md), [docs/user-guide.ru.md](docs/user-guide.ru.md), [KNOWN_ISSUES.md](KNOWN_ISSUES.md) and [CHANGELOG.md](CHANGELOG.md).
 - **Architecture, data model, API, environments, configuration, deployment, release and test data** have their own pages in `docs/`; ten ADRs and nine runbooks record the reasoning and the operational steps.
-- **CI** runs build, 53 suites, coverage gates, docs consistency, production audit and 40 Playwright scenarios on every push. The release workflow stamps the build, packages a versioned archive with a checksum and keeps the previous artifact.
+- **CI** runs build, 55 suites, coverage gates, docs consistency, production audit and 40 Playwright scenarios on every push. The release workflow stamps the build, packages a versioned archive with a checksum and keeps the previous artifact.
 - **Configuration** is centralised in `src/config.ts` with defaults and `VITE_*` overrides; no address or limit is hard-coded in a feature module.
 - **Recovery** now has a confirmed snapshot restore, a first-run guide and a service worker that precaches hashed assets, stamps its cache with the build ID and announces updates in the UI.
 
