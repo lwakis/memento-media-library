@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/lwakis/memento-media-library/tree/main/docs
+    about: Architecture, data model, configuration, deployment and runbooks.
+  - name: Security report
+    url: https://github.com/lwakis/memento-media-library/security/advisories/new
+    about: Please report vulnerabilities privately, not as a public issue.

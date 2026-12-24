@@ -1,0 +1,127 @@
+# Changelog
+
+All notable changes to Memento are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow Semantic Versioning.
+
+## [Unreleased]
+### Changed — repository polish
+
+- License changed from MIT to **PolyForm Noncommercial License 1.0.0** (copyright `lwakis`); bundled libraries and self-hosted fonts keep their own licenses.
+- Added CI and release workflows, Dependabot, issue and pull-request templates, Code of Conduct, Security policy, CODEOWNERS, `.editorconfig`, `.nvmrc` and `AUTHORS.md`.
+- Service worker waits for **Reload** before activating, stamps opaque cover TTL in a meta cache, skips query navigations in the shell cache, tolerates partial precache and supports `VITE_BASE` subpaths; the manifest uses relative URLs.
+- Public HTML documentation rewrites cross-page links and fails on broken links; README gained badges, a tech-stack section, a scripts table and contributing/security links.
+
+### Changed — refactor pass
+
+- The room is split into focused modules: `src/room/textures.ts` (canvas textures), `src/room/decor.tsx` (small objects), `src/room/ambient.tsx`, `src/room/books.tsx`, `src/room/furniture.tsx` and `src/room/case.tsx`; `Room3D.tsx` drops from 4,879 to 433 lines.
+- The add/edit form moved out of `App` into `ItemSheet.tsx` — the draft, the validation, the duplicate offer and the barcode scan live there, and `App` only saves.
+- All storage keys live in `src/lib/keys.ts`; “Clear local data” walks `DATA_KEYS` instead of a hand-kept list. Every read and write goes through `readRaw`/`writeRaw`, so a refused store is visible instead of silent, and `keysWithPrefix` lists what a cache owns.
+- The Russian dictionary is its own lazy chunk (25.8 KiB gzip): an English visitor never downloads it, and the switch waits for it before the first Russian frame.
+- Lists share one `Intl.Collator` (`src/lib/text.ts`), replacing `String#localeCompare` in every sort comparator.
+- The archive is written part by part: only `items`, `shelves` or the room that actually changed is serialised again.
+- Fonts are self-hosted (`public/fonts`, five `woff2` files) with `preload` and `unicode-range`; there is no request to Google Fonts any more.
+- `netlify.toml` marks hashed assets and fonts immutable, keeps `index.html` out of the cache, and sends `nosniff`, a referrer policy, a permissions policy and a content security policy.
+- Toolchain on Vite 7 and Vitest 5; `npm audit` reports no vulnerabilities.
+- 813 unit tests across 53 suites; bundle stays within budget (shell 104.2 KiB gzip, room 29.4 KiB gzip, CSS 27.6 KiB gzip).
+
+### Changed — scale and access pass
+
+- `App.tsx` is down to about a thousand lines: the archive writer, the library filters and the keyboard shortcuts are hooks, the sorting helpers live in `lib/sorting.ts`, and the settings page is a component instead of a 7,517-character JSX line.
+- The room has a text twin: the “Room as a list” button writes out every shelf and every unplaced object as a focusable button, arrow keys walk it, Enter opens the card, and a live region announces the shelf in focus. `prefers-reduced-motion` stops the camera flight, the breathing and the depth of field.
+- The library grid is windowed: `useCardWindow` mounts only the rows near the viewport and holds the scrollbar with spacers, so five thousand objects still paint about two screens of cards. `e2e/scale.spec.ts` seeds 5,000 items, checks the first card from inside the page and keeps the scenario in CI.
+- Archive writes are debounced for 250 ms and flushed on `pagehide`, `beforeunload` and a hidden tab; tests keep the old synchronous behaviour so an assertion right after an action still sees the stored value.
+- Diagnostics report `navigator.storage.estimate()` — used and quota in readable units, or “unavailable” when the browser withholds it.
+- `axe` runs against home, library, settings and the room in Playwright; accessible names now include the visible glyphs on the quick-action buttons, and the sidebar labels are not duplicated when expanded.
+
+### Fixed — refactor pass
+
+- Arrow keys move through the library grid again: focus sits on the button inside a card, so the handler never recognised the card it was on, and it then focused the plain `div` instead of the button.
+- Clicking a card while picking objects toggles it once: the button inside the card was bubbling its click to the card around it, so every pick undid itself.
+- Cover lookup drops two unreachable `catch` branches: `fetchJson` already reports a refused or hanging request as `null`.
+- Saving a library, a room look, a view or a wishlist entry no longer says “Saved” when the browser refused the write: the toast turns into “Not saved — this browser is out of room” and the storage banner appears.
+- The visual baselines freeze the clock, so the date on Home and the yearly counters stop turning a screenshot into a daily diff.
+
+### Fixed — twenty-feature re-check
+
+- Command palette works from the keyboard: focus lands in the search field, arrows/Home/End/Enter drive the list, and the active row scrolls into view.
+- Palette commands always act on the current archive (an edited title is no longer exported stale).
+- Year in review counts every finished pass, so a book reread this year still appears in the earlier year; reading velocity ignores books that were only started.
+- Fuzzy search accepts a swapped pair (“dnue” → “Dune”) without matching a different short word (“Blue”).
+- Offline navigation keeps the query string, so a share target still opens its draft without a network.
+- A new arrival is stamped with the local day, not the UTC one, so adding a book just after midnight puts it at the top instead of yesterday's list.
+- 11 new Playwright scenarios cover share target, Web Crypto, file handling, the clipboard, Calibre CSV and challenges in a real browser.
+
+### Added — twenty-feature pass
+
+- Share target and file handling in the manifest: shared links pre-fill the add form, archives open from the OS.
+- Clipboard paste in the add form (ISBN, link or “Title — Creator”), command palette (⌘P / Ctrl P), fuzzy search fallback, and recent searches.
+- Year in review with reading velocity and a shareable summary; roulette “Pick for me”; local recommendations from your own ratings.
+- Rich notes: bold, italic, code and [[links]] between objects; wishlist with prices and a gift picker; reading challenges as JSON files.
+- Several libraries per browser (save/open/remove with Undo), saved room looks, and a focus log counted in goals.
+- Calibre CSV import; accessibility switches (high contrast, easy-reading type); encrypted backup (PBKDF2 + AES-GCM) with diff preview.
+- 747 unit tests across 46 suites and 34 Playwright scenarios; new components keep 100% function coverage.
+
+### Changed — performance and compatibility audit (265–299)
+
+- three.js, postprocessing and React moved into their own chunks; the flat library no longer downloads the 3D bundle at all (the preload helper is pinned to the react chunk).
+- Open Library and Google Books are queried in parallel; a 429 with `Retry-After` is retried once (capped at 2 s); every call carries `X-Request-Id`.
+- Settings → Diagnostics shows version, build date, user agent, request latency p50/p95 and the 429 count, and copies the block to the clipboard.
+- Service worker: navigation is network-first, covers are cached for 7 days with a 200-entry cap.
+- Shelf covers use thumbnail URLs; Save-Data and 2G always get thumbnails; weak devices drop post-processing and soft shadows in the room.
+- Timeline, Notes and Smart lists load as separate chunks.
+- PNG icons (192, 512, maskable, apple-touch), install prompt, iOS meta tags and an offline indicator.
+- Dates use the local calendar instead of UTC, and Russian labels follow the interface language.
+- Bundle budget script, Core Web Vitals guard, browserslist, optional WebKit/Firefox Playwright projects; docs for performance, browser support and ADR-0008/0009/0010.
+- Touch reorder on shelves (long-press, then arrows) and 44 px touch targets.
+### Changed — lifecycle audit pass (566–604)
+
+- Import into a non-empty library now asks **Replace library** or **Merge instead**; a newer archive version is rejected instead of silently misread.
+- **Clear local data** now removes lookup caches, all three emergency snapshots and service-worker caches as promised.
+- Emergency snapshots keep three dated restore points instead of one.
+- Recently removed entries expire after 30 days; emptying the tray asks for confirmation and offers Undo.
+- First-run guide and room tour can be replayed from Settings without clearing the archive.
+- Reading histories (`reads`, `statusLog`, `customFields`) survive a library merge.
+- Unused-import checks are enabled in TypeScript and 77 dead declarations were removed.
+- Added lifecycle calendar, owner registry, retention policy, deployment inventory and two runbooks.
+
+
+## [1.1.0] - 2026-12-17
+
+### Added
+
+- Hash routes for every screen, with filters, sort and query in the address; reload, Back and pasted links work.
+- One search over objects, notes and quotes, with its own results page.
+- Undo in the toast, a Recently removed tray, and confirmations before irreversible actions.
+- Reading goals for books, pages, minutes and series; manga and comics count toward the yearly target.
+- ISBN, publisher, language, format, location, loaned to and price on each object; batch ISBN paste with checksum validation.
+- Saved views, multi-genres, custom fields, form validation and a page-linked reading journal.
+- Goodreads and Letterboxd CSV export, JSON archive export, emergency snapshot and a restore button.
+- English/Russian interface dictionary with plural forms, system theme default and 90–120% text scale. Visitor-written content stays untouched.
+- Bottom navigation on phones, a filters drawer, skip link, arrow-key grid navigation and a shortcut sheet.
+- PWA manifest, icon and a build-stamped service worker that caches the shell, covers and fonts.
+- A real About page with links to the user guide and known issues.
+
+### Changed
+
+- `framer-motion` removed; motion is CSS keyframes plus `usePresence`.
+- `Room3D` memoised; the focus timer ticks on its own so the app no longer re-renders four times a second.
+- The room's rituals moved behind an explicit Atmosphere mode; the room stays the first screen.
+- Toast Undo window extended from 6 to 12 seconds.
+- Backup banner made compact and dismissible for the session.
+- Central configuration in `src/config.ts`; every API address and limit can be overridden with `VITE_*`.
+
+### Fixed
+
+- Mobile "Favorites" no longer links to the room; the 5★ filter does the job.
+- Bulk status edits now write a status-log entry and are undoable; bulk removal asks first.
+- "Clear local data" also clears language, text scale, saved views, trash, snapshot and onboarding flag.
+- Duplicate progress blocks removed from Home; About no longer shows a placeholder message.
+- Scan barcode is hidden when `BarcodeDetector` is unavailable.
+- Service worker now registers on localhost as a safe context and announces updates.
+
+### Security
+
+- `npm audit --omit=dev` reports zero vulnerabilities. Dev advisories are tracked in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
+## [1.0.0] - 2026-12-01
+
+- Initial prototype: local media archive, 3D room, flat shelves, notes, tags, series, CSV import and localStorage persistence.

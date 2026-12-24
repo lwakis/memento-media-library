@@ -1,0 +1,81 @@
+{
+  "name": "memento-media-library",
+  "private": true,
+  "version": "1.1.0",
+  "description": "A local-first personal media archive with a 3D room, built with React, TypeScript and three.js.",
+  "author": "lwakis",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "keywords": [
+    "memento",
+    "media-library",
+    "books",
+    "films",
+    "games",
+    "music",
+    "pwa",
+    "react",
+    "threejs",
+    "local-first"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "npm run build && npm run test:coverage",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "test:visual": "playwright test e2e/visual.spec.ts",
+    "release": "node scripts/release.mjs",
+    "docs:check": "node scripts/docs-check.mjs",
+    "budget": "node scripts/bundle-budget.mjs",
+    "docs:html": "node scripts/docs-html.mjs"
+  },
+  "dependencies": {
+    "@react-three/drei": "^9.122.0",
+    "@react-three/fiber": "^8.18.0",
+    "@react-three/postprocessing": "^2.19.1",
+    "lucide-react": "^0.468.0",
+    "postprocessing": "^6.39.6",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
+    "@react-three/test-renderer": "^8.2.4",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/three": "^0.169.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "autoprefixer": "^10.4.20",
+    "jsdom": "^29.1.1",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.16",
+    "typescript": "~5.6.2",
+    "vite": "^7.3.8",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "packageManager": "npm@10.9.2",
+  "browserslist": [
+    "last 2 Chrome versions",
+    "last 2 Firefox versions",
+    "last 2 Safari versions",
+    "last 2 Edge versions",
+    "Chrome >=111",
+    "Safari >=16.4",
+    "Firefox >=115",
+    "Edge >=111"
+  ]
+}

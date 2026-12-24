@@ -1,0 +1,6 @@
+{
+  "docs": [
+    { "key": "/works/OL1W", "title": "A Work", "author_name": ["A. Writer"], "first_publish_year": 2019, "cover_i": 101 },
+    { "key": "/works/OL2W", "title": "Another Work", "author_name": ["B. Writer"], "first_publish_year": 2020, "cover_i": 102 }
+  ]
+}

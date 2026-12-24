@@ -1,0 +1,4 @@
+[
+  { "id": "bookshelf", "name": "Books", "subtitle": "Printed things", "ids": ["minimal-1", "full-1"] },
+  { "id": "cinema", "name": "Films", "subtitle": "For rainy days", "ids": ["minimal-2"] }
+]

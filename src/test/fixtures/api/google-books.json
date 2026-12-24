@@ -1,0 +1,13 @@
+{
+  "items": [
+    {
+      "id": "abc",
+      "volumeInfo": {
+        "title": "A Work",
+        "authors": ["A. Writer"],
+        "publishedDate": "2019",
+        "imageLinks": { "thumbnail": "http://books.google.com/books/content?id=abc&printsec=frontcover&img=1&zoom=1&edge=curl" }
+      }
+    }
+  ]
+}

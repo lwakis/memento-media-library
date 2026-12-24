@@ -1,0 +1,73 @@
+# Architecture
+
+Memento is a static single-page application. There is no server process: the browser is the database, the file system is the export format, and three public search services supply cover artwork.
+
+## Context
+
+```
+Visitor ── browser ── Memento SPA ──┬── localStorage (26 memento-* keys, listed in `src/lib/keys.ts`)
+                                     ├── Open Library / Google Books (JSON)
+                                     └── Open Library / TMDB / Unsplash / Cover Art Archive (images)
+```
+
+Data never leaves the browser unless the visitor explicitly exports a file or the app requests a cover/work lookup. See [api.md](api.md) for the list of endpoints and [data-model.md](data-model.md) for the keys.
+
+## Layers and dependency rules
+
+| Layer | Files | May import | Must not import |
+| --- | --- | --- | --- |
+| Shell / state | `src/App.tsx`, `src/main.tsx` | everything | — |
+| Screens | `src/components/*.tsx`, `src/Room3D.tsx`, `src/room/*` | `lib/`, `types`, `data/`, other components | direct `localStorage`, direct `fetch` |
+| Pure logic | `src/lib/*.ts` | `types`, `config`, other `lib` | React components |
+| Vocabulary | `src/room/config.ts`, `src/types.ts`, `src/config.ts` | nothing app-specific | anything from `components/` |
+| Sample data | `src/data/*.ts` | `types` | `lib`, `components` |
+| Tests | `src/__tests__`, `src/test`, `e2e/` | everything | — |
+
+Two hard rules follow from this:
+
+1. **All storage goes through `src/lib/storage.ts`.** It provides an in-memory fallback and reports refused writes. A component that calls `localStorage` directly breaks both.
+2. **All network JSON goes through `src/lib/http.ts`.** It supplies the timeout and a polite `null` on failure. Addresses live in `src/config.ts`, so a mirror can be configured with `VITE_*`.
+
+## Data flow
+
+```
+keyboard / pointer
+      │
+      ▼
+App event handler ── pure lib function (dates, tags, goal, search…)
+      │                         │
+      │                         ▼
+      │                   derived useMemo lists
+      ▼
+setItems / setShelves / setRoomConfig
+      │
+      ├──▶ useEffect ── storage.writeJson('memento-items', items)
+      ├──▶ autoBackup ── storage.writeJson('memento-snapshot', …) once a day
+      └──▶ memoised Room3D (only when a prop really changed)
+```
+
+The hash address is a *view* of the state: `parseHash()` feeds the filter state on load, and `navigate()` writes kind, status, tag, year, genre, shelf, 5★, sort and query back into the URL. See `src/lib/route.ts`.
+
+## Rendering boundaries
+
+- `AppBoundary` wraps the whole app and explains where data still lives after a crash.
+- `RoomBoundary` wraps `Room3D`; a failed lazy chunk leaves the flat archive usable and offers a retry.
+- `Room3D` is `memo`ised and receives rounded time (five minutes) so clock ticks do not rebuild the scene. Its textures, small decor and ambient pieces live in `src/room/` so the scene file stays readable.
+- The add/edit/shelf/fill forms are one `SheetModal` component; `App` owns the draft state and passes it down, so typing never reaches the memoised room.
+- Motion uses CSS keyframes and `usePresence`; there is no animation library.
+
+## Environments and delivery
+
+`npm run dev` (Vite dev server), `npm run preview` (production bundle locally), CI and the deployed static host are described in [environments.md](environments.md) and [deployment.md](deployment.md). The release and rollback steps live in [release-process.md](release-process.md).
+
+## Where to start when changing something
+
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for the concrete checklists: adding an `Item` field, adding a screen and adding a setting.
+
+## Decisions
+
+The reasoning behind major choices is recorded in [adr/](adr/) and summarised in [decision-log.md](decision-log.md).
+
+## Performance and browser support
+
+See [docs/performance.md](performance.md) for the CI-enforced budgets, measured values and cache strategy, [docs/browser-support.md](browser-support.md) for the supported browser matrix and graceful degradation, and [ADR-0008](adr/0008-room-chunk-budget.md) for the vendor-splitting decision.

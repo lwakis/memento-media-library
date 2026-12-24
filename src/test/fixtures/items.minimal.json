@@ -1,0 +1,4 @@
+[
+  { "id": "minimal-1", "title": "Minimal Book", "kind": "Book", "creator": "A. Writer", "year": "2020", "status": "Want to read", "rating": 0, "detail": "", "genre": "Unsorted", "date": "Jan 01" },
+  { "id": "minimal-2", "title": "Minimal Film", "kind": "Movie", "creator": "A. Director", "year": "2021", "status": "Completed", "rating": 4, "detail": "", "genre": "Unsorted", "date": "Jan 02" }
+]

@@ -1,0 +1,67 @@
+name: Bug report
+description: Something is broken or behaves differently from the documentation.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please do not paste a full
+        archive export or personal notes — use the sample archive or a minimal
+        synthetic file instead.
+  - type: input
+    id: version
+    attributes:
+      label: Memento version and build date
+      description: Shown on the About page (e.g. 1.1.0 · 2026-12-24).
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: Chrome 131 on Windows 11
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: Screen address
+      description: The hash route, e.g. #/library?kind=Books or #/search?q=dune.
+      placeholder: "#/library"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional context
+      description: Console errors, screenshots, the affected memento-* key, or whether it happens offline.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and the known issues page.
+          required: true
+        - label: I removed personal data from logs and screenshots.
+          required: true
