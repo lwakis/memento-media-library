@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import * as THREE from 'three'
+import { AdditiveBlending, CatmullRomCurve3, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, PointLight, Texture, Vector3 } from 'three'
 import type { FigureVariant, SideProp } from './config'
 import { shade } from './textures'
 import { glowTexture, Sway, useCalm } from './ambient'
@@ -22,15 +22,15 @@ export function Figure({
   rotation?: number
   scale?: number
 }) {
-  const group = useRef<THREE.Group>(null)
+  const group = useRef<Group>(null)
 
   /* one silhouette, three finishes: matte vinyl, glossy ceramic, translucent ghost */
   useEffect(() => {
     const root = group.current
     if (!root) return
     root.traverse((object) => {
-      const mesh = object as THREE.Mesh
-      const material = mesh.material as THREE.MeshStandardMaterial | undefined
+      const mesh = object as Mesh
+      const material = mesh.material as MeshStandardMaterial | undefined
       if (!material || !('roughness' in material)) return
       const glowing = material.emissive && material.emissive.getHex() !== 0 && material.emissiveIntensity > 0.5
       if (glowing) return
@@ -39,7 +39,7 @@ export function Figure({
         material.opacity = 0.76
         material.roughness = 0.2
         material.metalness = 0.05
-        material.emissive = new THREE.Color(tone)
+        material.emissive = new Color(tone)
         material.emissiveIntensity = 0.14
       } else if (variant === 'robot') {
         material.metalness = 0.6
@@ -426,8 +426,8 @@ export function Plant({ position, scale = 1 }: { position: [number, number, numb
 
 export function Candle({ position }: { position: [number, number, number] }) {
   const calm = useCalm()
-  const flame = useRef<THREE.Mesh>(null)
-  const glow = useRef<THREE.PointLight>(null)
+  const flame = useRef<Mesh>(null)
+  const glow = useRef<PointLight>(null)
   const phase = Math.abs(position[0] * 7 + position[2] * 11) % 6
   useFrame((state) => {
     if (calm) return
@@ -436,7 +436,7 @@ export function Candle({ position }: { position: [number, number, number] }) {
     if (glow.current) glow.current.intensity = 0.55 * flicker
     if (flame.current) {
       flame.current.scale.setScalar(flicker)
-      const material = flame.current.material as THREE.MeshStandardMaterial
+      const material = flame.current.material as MeshStandardMaterial
       material.emissiveIntensity = 2.6 * flicker
     }
   })
@@ -459,7 +459,7 @@ export function Candle({ position }: { position: [number, number, number] }) {
   )
 }
 
-export function Frame({ position, texture }: { position: [number, number, number]; texture: THREE.Texture }) {
+export function Frame({ position, texture }: { position: [number, number, number]; texture: Texture }) {
   return (
     <group position={position} rotation={[-0.07, 0.02, 0.02]}>
       <mesh position={[0, 0.12, 0]} castShadow>
@@ -612,7 +612,7 @@ export function VinylCorner({ position }: { position: [number, number, number] }
   )
 }
 
-export function Decor({ kind, position, art }: { kind: string; position: [number, number, number]; art: THREE.Texture }) {
+export function Decor({ kind, position, art }: { kind: string; position: [number, number, number]; art: Texture }) {
   if (kind === 'candle') return <Candle position={position} />
   if (kind === 'frame') return <Frame position={position} texture={art} />
   if (kind === 'stack') return <BookStack position={position} />
@@ -629,11 +629,11 @@ export function Decor({ kind, position, art }: { kind: string; position: [number
 export function FloorLamp({ position }: { position: [number, number, number] }) {
   const cable = useMemo(
     () =>
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0.03, 0),
-        new THREE.Vector3(0.16, 0.012, 0.05),
-        new THREE.Vector3(0.34, 0.008, 0.02),
-        new THREE.Vector3(0.46, 0.006, -0.04),
+      new CatmullRomCurve3([
+        new Vector3(0, 0.03, 0),
+        new Vector3(0.16, 0.012, 0.05),
+        new Vector3(0.34, 0.008, 0.02),
+        new Vector3(0.46, 0.006, -0.04),
       ]),
     [],
   )
@@ -649,15 +649,15 @@ export function FloorLamp({ position }: { position: [number, number, number] }) 
       </mesh>
       <mesh position={[0, 1.64, 0]} castShadow>
         <coneGeometry args={[0.19, 0.24, 28, 1, true]} />
-        <meshStandardMaterial color="#f0dfc2" emissive="#ffb877" emissiveIntensity={0.22} side={THREE.DoubleSide} roughness={0.8} />
+        <meshStandardMaterial color="#f0dfc2" emissive="#ffb877" emissiveIntensity={0.22} side={DoubleSide} roughness={0.8} />
       </mesh>
       {/* the halo you can see, and the pool of light the shade throws on the boards */}
       <sprite position={[0, 1.59, 0.01]} scale={[1.28, 1.28, 1]}>
-        <spriteMaterial map={glowTexture()} transparent opacity={0.42} depthWrite={false} blending={THREE.AdditiveBlending} />
+        <spriteMaterial map={glowTexture()} transparent opacity={0.42} depthWrite={false} blending={AdditiveBlending} />
       </sprite>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, 0.08]}>
         <planeGeometry args={[2.1, 2.1]} />
-        <meshBasicMaterial map={glowTexture()} transparent opacity={0.3} depthWrite={false} blending={THREE.AdditiveBlending} color="#ffd6a4" />
+        <meshBasicMaterial map={glowTexture()} transparent opacity={0.3} depthWrite={false} blending={AdditiveBlending} color="#ffd6a4" />
       </mesh>
       <pointLight position={[0, 1.55, 0]} intensity={1.35} distance={4} color="#ffbe7f" />
       {/* the cable nobody hides */}
@@ -817,8 +817,8 @@ export function Globe({ position }: { position: [number, number, number] }) {
 }
 
 export function Clock({ position, hour = null }: { position: [number, number, number]; hour?: number | null }) {
-  const hourHand = useRef<THREE.Group>(null)
-  const minuteHand = useRef<THREE.Group>(null)
+  const hourHand = useRef<Group>(null)
+  const minuteHand = useRef<Group>(null)
   useFrame(() => {
     const now = new Date()
     const h = hour === null ? now.getHours() + now.getMinutes() / 60 : hour

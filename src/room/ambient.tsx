@@ -4,7 +4,7 @@
  */
 import { createContext, useContext, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
-import * as THREE from 'three'
+import { Group, Texture } from 'three'
 import { canvasTexture } from './textures'
 
 export const CalmContext = createContext(false)
@@ -23,7 +23,7 @@ export function Sway({
   phase?: number
   position?: [number, number, number]
 }) {
-  const ref = useRef<THREE.Group>(null)
+  const ref = useRef<Group>(null)
   const calm = useCalm()
   useFrame((state) => {
     if (!ref.current) return
@@ -40,7 +40,7 @@ export function Sway({
 }
 
 /** a soft warm halo, used to mark the one book the room is pointing at */
-let GLOW_TEXTURE: THREE.Texture | null = null
+let GLOW_TEXTURE: Texture | null = null
 export function glowTexture() {
   if (GLOW_TEXTURE) return GLOW_TEXTURE
   GLOW_TEXTURE = canvasTexture(128, 128, (ctx, w, h) => {

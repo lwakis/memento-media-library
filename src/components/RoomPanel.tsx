@@ -1,4 +1,5 @@
 import { Fragment, useState, type ChangeEvent } from 'react'
+import './RoomPanel.css'
 import { Coffee, Download, Flame, Moon, Move, RotateCcw, Sun, Timer, Undo2, Upload, Wind, X } from 'lucide-react'
 import type { Item, Shelf } from '../types'
 import { t, tp } from '../lib/i18n'

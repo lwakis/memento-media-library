@@ -432,7 +432,8 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
  useEffect(()=>{if(page!=='Search'||query.trim().length<2)return;const id=window.setTimeout(()=>{setHistory(prev=>{const next=pushHistory(query,prev);if(next!==prev)saveHistory(next);return next})},800);return()=>window.clearTimeout(id)},[page,query])
  useEffect(()=>{if(route.q&&page!=='Search')navigate('Search',{q:route.q,replace:true})},[route.q,route.page])
  useEffect(()=>{if(!found)return;const t=window.setTimeout(()=>setFound(null),3600);return()=>window.clearTimeout(t)},[found])
- const roomLite=useMemo(()=>lowPowerDevice()||isSoftwareRenderer(),[])
+ const softwareRoom=useMemo(()=>isSoftwareRenderer(),[])
+ const roomLite=useMemo(()=>lowPowerDevice()||softwareRoom,[softwareRoom])
  const bayCount=roomConfig.cabinets===2?roomConfig.caseA.compartments+roomConfig.caseB.compartments:roomConfig.caseA.compartments
  const baySlots=useMemo(()=>bayAssignments(roomConfig,shelves,bayCount),[roomConfig,shelves,bayCount])
  const bayPlans=useMemo(()=>plansFor(roomConfig,shelves,items),[roomConfig,shelves,items])
@@ -886,7 +887,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
     <UpdateBanner open={updateReady} onReload={applyUpdate} onDismiss={()=>setUpdateReady(false)}/>
    <div className={`page-scroll ${page==='The Room'?'room-scroll':''}`}>
     {page==='The Room'&&<div className={`room-page ${items.length===0?'is-empty':''} ${photo?'photo-mode':''} ${customizing?'panel-open':''} ${sitting?'sitting':''} ${zen?'zen':''} ${windowPeek?'peeking':''}`}>{items.length===0&&<FirstRun onAdd={openAdd} onRestore={restoreSample}/>}
-      <RoomBoundary><Suspense fallback={<RoomLoading/>}><Room3D hour={Math.round(roomHour*12)/12} onPurr={onPurr} onWindow={onWindow} peeking={windowPeek} items={items} config={roomConfig} shelves={shelves} onOpen={itemClick} activeShelf={activeShelf} sheetOpen={customizing} focusShelf={focusShelf} focusItem={peek??selected?.id??null} onClearFocus={onClearFocus} onMoveProp={onMoveProp} onMoveBook={moveBook} onMoveItem={moveItem} onDragChange={onDragChange} focusDim={focusDim} weather={ambience} sitting={sitting} lite={roomLite}/></Suspense></RoomBoundary>
+      <RoomBoundary><Suspense fallback={<RoomLoading/>}><Room3D hour={Math.round(roomHour*12)/12} onPurr={onPurr} onWindow={onWindow} peeking={windowPeek} items={items} config={roomConfig} shelves={shelves} onOpen={itemClick} activeShelf={activeShelf} sheetOpen={customizing} focusShelf={focusShelf} focusItem={peek??selected?.id??null} onClearFocus={onClearFocus} onMoveProp={onMoveProp} onMoveBook={moveBook} onMoveItem={moveItem} onDragChange={onDragChange} focusDim={focusDim} weather={ambience} sitting={sitting} lite={roomLite} software={softwareRoom}/></Suspense></RoomBoundary>
       {roomList&&<RoomList shelves={shelves} items={items} onOpen={item=>{setRoomList(false);itemClick(item)}} onClose={()=>setRoomList(false)}/>}
       <div className={`room-hud ${peek?'peeking':''}`}>
         <div className="sr-only" role="status" aria-live="polite">{shelfSpoken}</div>

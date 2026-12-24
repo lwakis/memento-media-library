@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useCursor } from '@react-three/drei'
-import * as THREE from 'three'
+import { AdditiveBlending, BufferAttribute, DoubleSide, Group, Mesh, Plane, PointLight, Points, RepeatWrapping, Sprite, SpriteMaterial, Vector2, Vector3 } from 'three'
 import type { Drink, RoomConfig, Season, SkyMood, SmallItem } from './config'
 import {
   DRINKS, SMALL_ITEM_KEYS, SMALL_ITEM_LIMIT, WALLS, isMorning, lightAtHour, skyAtHour,
@@ -25,22 +25,22 @@ function Window({ x, mood, rain, season, hour, weather, onPeek }: {
   const reflection = useMemo(() => reflectionTexture(), [])
   const leaves = useMemo(() => {
     const texture = leafShadowTexture()
-    texture.wrapS = THREE.RepeatWrapping
-    texture.wrapT = THREE.RepeatWrapping
+    texture.wrapS = RepeatWrapping
+    texture.wrapT = RepeatWrapping
     return texture
   }, [])
   const curtainMap = useMemo(() => curtainTexture(), [])
   const clouds = useMemo(() => {
     const texture = cloudTexture()
-    texture.wrapS = THREE.RepeatWrapping
-    texture.wrapT = THREE.RepeatWrapping
+    texture.wrapS = RepeatWrapping
+    texture.wrapT = RepeatWrapping
     texture.repeat.set(2, 1)
     return texture
   }, [])
   const drops = useMemo(() => {
     const texture = rainTexture()
-    texture.wrapS = THREE.RepeatWrapping
-    texture.wrapT = THREE.RepeatWrapping
+    texture.wrapS = RepeatWrapping
+    texture.wrapT = RepeatWrapping
     texture.repeat.set(1, 2)
     return texture
   }, [])
@@ -75,7 +75,7 @@ function Window({ x, mood, rain, season, hour, weather, onPeek }: {
       {/* after dark the pane shows a little of the room looking back */}
       <mesh position={[0, 0, 0.005]}>
         <planeGeometry args={[1.25, 1.55]} />
-        <meshBasicMaterial map={reflection} transparent opacity={mood === 'night' ? 0.5 : 0.16} depthWrite={false} blending={THREE.AdditiveBlending} />
+        <meshBasicMaterial map={reflection} transparent opacity={mood === 'night' ? 0.5 : 0.16} depthWrite={false} blending={AdditiveBlending} />
       </mesh>
       <mesh
         position={[0, 0, 0.007]}
@@ -154,7 +154,7 @@ function Window({ x, mood, rain, season, hour, weather, onPeek }: {
         <Sway key={`curtain${side}`} amount={0.035} rate={0.33} phase={side * 1.4} position={[side * 0.73, 0.86, 0.32]}>
           <mesh position={[0, -0.88, 0]} rotation={[0, side * 0.18, 0]} castShadow>
             <planeGeometry args={[0.34, 1.78]} />
-            <meshStandardMaterial map={curtainMap} roughness={0.95} side={THREE.DoubleSide} />
+            <meshStandardMaterial map={curtainMap} roughness={0.95} side={DoubleSide} />
           </mesh>
         </Sway>
       ))}
@@ -176,7 +176,7 @@ function SunPatch({ x, mood, rain }: { x: number; mood: SkyMood; rain: boolean }
         transparent
         opacity={opacity}
         depthWrite={false}
-        blending={THREE.AdditiveBlending}
+        blending={AdditiveBlending}
         color={mood === 'night' ? '#8fa4c8' : '#ffd9a8'}
       />
     </mesh>
@@ -186,7 +186,7 @@ function SunPatch({ x, mood, rain }: { x: number; mood: SkyMood; rain: boolean }
 /** dust, drifting where the light is — not over the whole room */
 function Motes({ x, count }: { x: number; count: number }) {
   const calm = useCalm()
-  const ref = useRef<THREE.Points>(null)
+  const ref = useRef<Points>(null)
   const seeds = useMemo(
     () =>
       Array.from({ length: count }, () => ({
@@ -211,7 +211,7 @@ function Motes({ x, count }: { x: number; count: number }) {
 
   useFrame((state) => {
     if (calm || !ref.current) return
-    const attribute = ref.current.geometry.getAttribute('position') as THREE.BufferAttribute
+    const attribute = ref.current.geometry.getAttribute('position') as BufferAttribute
     const array = attribute.array as Float32Array
     const t = state.clock.elapsedTime
     seeds.forEach((seed, index) => {
@@ -234,7 +234,7 @@ function Motes({ x, count }: { x: number; count: number }) {
         transparent
         opacity={0.5}
         depthWrite={false}
-        blending={THREE.AdditiveBlending}
+        blending={AdditiveBlending}
       />
     </points>
   )
@@ -248,15 +248,15 @@ export function Cat({ position, onPurr, prints = true, fade = 24 }: {
   position: [number, number, number]; onPurr?: () => void; prints?: boolean; fade?: number
 }) {
   const calm = useCalm()
-  const body = useRef<THREE.Group>(null)
-  const head = useRef<THREE.Group>(null)
-  const ear = useRef<THREE.Mesh>(null)
-  const tail = useRef<THREE.Group>(null)
+  const body = useRef<Group>(null)
+  const head = useRef<Group>(null)
+  const ear = useRef<Mesh>(null)
+  const tail = useRef<Group>(null)
   const [hovered, setHovered] = useState(false)
   const petted = useRef(-10)
   const clockNow = useRef(0)
   const [paws, setPaws] = useState<{ id: number; x: number; z: number; born: number }[]>([])
-  const pawRefs = useRef<(THREE.Sprite | null)[]>([])
+  const pawRefs = useRef<(Sprite | null)[]>([])
   const pawId = useRef(0)
   useCursor(hovered)
 
@@ -282,7 +282,7 @@ export function Cat({ position, onPurr, prints = true, fade = 24 }: {
       const paw = paws[index]
       if (!sprite || !paw) return
       const left = Math.max(0, 1 - (t - paw.born) / Math.max(1, fade))
-      ;(sprite.material as THREE.SpriteMaterial).opacity = left * 0.5
+      ;(sprite.material as SpriteMaterial).opacity = left * 0.5
     })
   })
 
@@ -406,7 +406,7 @@ export function Cat({ position, onPurr, prints = true, fade = 24 }: {
 /** steam off the cup — three soft puffs, rising and fading; morning breathes more */
 function Steam({ position, strength = 1 }: { position: [number, number, number]; strength?: number }) {
   const calm = useCalm()
-  const refs = useRef<(THREE.Sprite | null)[]>([])
+  const refs = useRef<(Sprite | null)[]>([])
   useFrame((state) => {
     if (calm) return
     const t = state.clock.elapsedTime
@@ -415,7 +415,7 @@ function Steam({ position, strength = 1 }: { position: [number, number, number];
       const phase = (t * 0.34 * strength + index * 0.34) % 1
       sprite.position.y = phase * 0.16
       sprite.position.x = Math.sin(phase * 5 + index) * 0.012 * strength
-      const material = sprite.material as THREE.SpriteMaterial
+      const material = sprite.material as SpriteMaterial
       material.opacity = Math.sin(phase * Math.PI) * 0.3 * strength
       const scale = 0.05 + phase * 0.07 * strength
       sprite.scale.set(scale, scale, 1)
@@ -554,11 +554,11 @@ export function LittleThings({
   const raycaster = useThree((state) => state.raycaster)
   const [dragging, setDragging] = useState(false)
   useCursor(dragging)
-  const pointer = useMemo(() => new THREE.Vector2(), [])
-  const hit = useMemo(() => new THREE.Vector3(), [])
+  const pointer = useMemo(() => new Vector2(), [])
+  const hit = useMemo(() => new Vector3(), [])
   const origin = useRef<{ x: number; z: number; shift: [number, number] } | null>(null)
   const planes = useMemo(
-    () => Object.fromEntries(SMALL_ITEM_KEYS.map((key) => [key, new THREE.Plane(new THREE.Vector3(0, 1, 0), -SMALL_BASE[key][1])])) as Record<SmallItem, THREE.Plane>,
+    () => Object.fromEntries(SMALL_ITEM_KEYS.map((key) => [key, new Plane(new Vector3(0, 1, 0), -SMALL_BASE[key][1])])) as Record<SmallItem, Plane>,
     [],
   )
   const onPlane = (event: ThreeEvent<PointerEvent>, key: SmallItem) => {
@@ -699,7 +699,7 @@ export function Room({ config, rain, weather, hour, season, accents, onWindow }:
           opacity={rain ? 0.24 : mood === 'night' ? 0.18 : 0.42}
           color={rain ? '#c8d6e4' : '#fff0d4'}
           depthWrite={false}
-          blending={THREE.AdditiveBlending}
+          blending={AdditiveBlending}
         />
       </mesh>
 
@@ -747,7 +747,7 @@ export function Room({ config, rain, weather, hour, season, accents, onWindow }:
             </mesh>
             <mesh position={[0, 0.024, 0]}>
               <planeGeometry args={[0.31, 0.22]} />
-              <meshStandardMaterial color="#e9ddc4" roughness={0.95} side={THREE.DoubleSide} />
+              <meshStandardMaterial color="#e9ddc4" roughness={0.95} side={DoubleSide} />
             </mesh>
           </group>
           <group position={[1.58, 0.025, 1.72]} rotation={[0, 0.24, 0]}>
@@ -814,8 +814,8 @@ export function Lighting({ config, rain, hour, dim = 1 }: { config: RoomConfig; 
 
 export function Hearth({ position }: { position: [number, number, number] }) {
   const calm = useCalm()
-  const flames = useRef<(THREE.Mesh | null)[]>([])
-  const light = useRef<THREE.PointLight>(null)
+  const flames = useRef<(Mesh | null)[]>([])
+  const light = useRef<PointLight>(null)
   useFrame((state) => {
     const t = state.clock.elapsedTime
     flames.current.forEach((flame, i) => {
@@ -866,7 +866,7 @@ export function Hearth({ position }: { position: [number, number, number] }) {
 /** a record player that turns only while the vinyl is playing */
 export function Turntable({ position }: { position: [number, number, number] }) {
   const calm = useCalm()
-  const disc = useRef<THREE.Mesh>(null)
+  const disc = useRef<Mesh>(null)
   useFrame((_, delta) => {
     if (!calm && disc.current) disc.current.rotation.y += delta * 1.5
   })
@@ -905,7 +905,7 @@ function Boughs() {
       {[0, 1, 2, 3, 4].map((i) => (
         <mesh key={i} position={[Math.sin(i * 2) * 0.22, i * 0.13, 0]} rotation={[0, 0, i * 0.7]}>
           <planeGeometry args={[0.1, 0.19]} />
-          <meshStandardMaterial color={i % 2 ? '#63805b' : '#506e4d'} roughness={0.9} side={THREE.DoubleSide} />
+          <meshStandardMaterial color={i % 2 ? '#63805b' : '#506e4d'} roughness={0.9} side={DoubleSide} />
         </mesh>
       ))}
     </Sway>
@@ -917,8 +917,8 @@ export function SeasonFall({ x, season }: { x: number; season: Season }) {
   const calm = useCalm()
   const map = useMemo(() => {
     const texture = seasonTexture(season)
-    texture.wrapS = THREE.RepeatWrapping
-    texture.wrapT = THREE.RepeatWrapping
+    texture.wrapS = RepeatWrapping
+    texture.wrapT = RepeatWrapping
     return texture
   }, [season])
   useFrame((_, delta) => {

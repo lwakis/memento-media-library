@@ -59,7 +59,7 @@ describe('the room shell', () => {
       const el = document.querySelector('.customize-panel')
       expect(el).not.toBeNull()
       return el as HTMLElement
-    })
+    }, { timeout: 5000 })
 
     expect(within(panel).getByRole('tab', { name: 'The bookcase' })).toHaveAttribute('aria-selected', 'true')
     expect(within(panel).getByText('START FROM A PRESET')).toBeInTheDocument()
@@ -107,7 +107,7 @@ describe('the room shell', () => {
       const el = document.querySelector('.customize-panel')
       expect(el).not.toBeNull()
       return el as HTMLElement
-    })
+    }, { timeout: 5000 })
     await user.click(within(panel).getByRole('tab', { name: 'The shelves' }))
     await user.click(within(panel).getByRole('button', { name: 'Airy' }))
     await waitFor(() => expect(stored<typeof DEFAULT_ROOM>('memento-room').arrangement).toBe('airy'))
@@ -120,7 +120,7 @@ describe('the room shell', () => {
       const el = document.querySelector('.customize-panel')
       expect(el).not.toBeNull()
       return el as HTMLElement
-    })
+    }, { timeout: 5000 })
     fireEvent.change(within(panel).getByLabelText('Bookcase height'), { target: { value: '1.1' } })
     await waitFor(() => expect(stored<typeof DEFAULT_ROOM>('memento-room').caseA.height).toBeCloseTo(1.1))
   })
@@ -132,7 +132,7 @@ describe('the room shell', () => {
       const el = document.querySelector('.customize-panel')
       expect(el).not.toBeNull()
       return el as HTMLElement
-    })
+    }, { timeout: 5000 })
     await user.click(within(panel).getByRole('tab', { name: 'The shelves' }))
     const pick = within(panel).getByRole('button', { name: 'Figure 1' })
     expect(pick).toHaveTextContent('✦')

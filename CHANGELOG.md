@@ -5,10 +5,12 @@ All notable changes to Memento are documented here. The format follows [Keep a C
 ## [Unreleased]
 ### Changed — optimization pass
 
-- `RoomPanel`, `SettingsPage` and `ItemSheet` load as separate chunks, so the shell no longer carries the room controls, settings or add/edit form on first paint.
+- `RoomPanel`, `SettingsPage` and `ItemSheet` load as separate chunks, so the shell no longer carries the room controls, settings or add/edit form on first paint; their CSS travels with them.
 - Post-processing lives in its own lazy `RoomEffects` chunk; the lite room path never requests it.
 - `useCardWindow` coalesces scroll and resize work into one animation frame and caches grid metrics until the layout changes.
-- Bundle after the pass: shell 97.0 KiB gzip, Room3D 29.9 KiB, post-processing 19.9 KiB, CSS 28.4 KiB.
+- Search builds a lower-case index once per archive change; typing reuses it instead of re-normalising every object.
+- Software WebGL rooms drop to DPR 1, disable shadows and antialiasing, bake contact shadows once and show a shelf poster until the first frame.
+- Bundle after the pass: shell 94.9 KiB gzip, Room3D 29.3 KiB, post-processing 19.4 KiB, CSS 25.1 KiB.
 
 ### Fixed — technical review
 

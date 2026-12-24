@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from 'vitest'
+import { describe, expect, it, beforeEach, vi } from 'vitest'
 import { parseSharedText, readShareQuery, sharedDraft } from '../lib/share'
 import { parseClipboard } from '../lib/clipboardAdd'
 import { fuzzyFields, fuzzyScore } from '../lib/fuzzy'
@@ -159,6 +159,15 @@ describe('accessibility prefs', () => {
     applyA11y({ contrast: false, readable: true })
     expect(document.documentElement.dataset.contrast).toBe('normal')
     expect(document.documentElement.dataset.readable).toBe('on')
+  })
+
+  it('skips applying flags when there is no document', () => {
+    vi.stubGlobal('document', undefined)
+    try {
+      expect(() => applyA11y({ contrast: true, readable: true })).not.toThrow()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 

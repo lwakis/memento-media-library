@@ -2,7 +2,7 @@
  * Procedural textures for the room: wood, plaster, paper, cloth, spines and covers.
  * Every pixel is drawn on a canvas at runtime — nothing here is downloaded.
  */
-import * as THREE from 'three'
+import { CanvasTexture, Color, SRGBColorSpace, Texture } from 'three'
 import type { Item } from '../types'
 import { hashOf, platformOf } from './config'
 import type { Season, SkyMood } from './config'
@@ -13,8 +13,8 @@ export function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingC
   canvas.height = h
   const ctx = canvas.getContext('2d')!
   draw(ctx, w, h)
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
   texture.anisotropy = 16
   return texture
 }
@@ -41,9 +41,9 @@ function seedFrom(text: string) {
 
 /* static room textures are reused across visits; per-book covers and spines are not
    cached here because their canvases are large and belong to one shelf at a time */
-const TEXTURES = new Map<string, THREE.Texture>()
+const TEXTURES = new Map<string, Texture>()
 const TEXTURE_LIMIT = 40
-function cachedTexture(key: string, make: () => THREE.Texture) {
+function cachedTexture(key: string, make: () => Texture) {
   const hit = TEXTURES.get(key)
   if (hit) return hit
   const texture = make()
@@ -60,7 +60,7 @@ export function clearTextureCache(): void {
 }
 
 export function shade(hex: string, amount: number) {
-  return '#' + new THREE.Color(hex).offsetHSL(0, 0, amount).getHexString()
+  return '#' + new Color(hex).offsetHSL(0, 0, amount).getHexString()
 }
 
 export function woodTexture(base: string, dark: string, light: string) {
@@ -467,7 +467,7 @@ export function sunPatchTexture() {
 }
 
 /** one speck of dust, seen against the light */
-let MOTE_TEXTURE: THREE.Texture | null = null
+let MOTE_TEXTURE: Texture | null = null
 export function moteTexture() {
   if (MOTE_TEXTURE) return MOTE_TEXTURE
   MOTE_TEXTURE = canvasTexture(32, 32, (ctx, w, h) => {
@@ -481,7 +481,7 @@ export function moteTexture() {
   return MOTE_TEXTURE
 }
 
-let STEAM_TEXTURE: THREE.Texture | null = null
+let STEAM_TEXTURE: Texture | null = null
 export function steamTexture() {
   if (STEAM_TEXTURE) return STEAM_TEXTURE
   STEAM_TEXTURE = canvasTexture(64, 64, (ctx, w, h) => {
@@ -495,7 +495,7 @@ export function steamTexture() {
   return STEAM_TEXTURE
 }
 
-let PAW_TEXTURE: THREE.Texture | null = null
+let PAW_TEXTURE: Texture | null = null
 /** one soft paw, used as a sprite that fades out of the rug */
 export function pawTexture() {
   if (PAW_TEXTURE) return PAW_TEXTURE
@@ -550,7 +550,7 @@ export function shaftTexture() {
 export const hueOf = (hex: string) => {
   const hsl = { h: 0, s: 0, l: 0 }
   try {
-    new THREE.Color(hex).getHSL(hsl)
+    new Color(hex).getHSL(hsl)
   } catch {
     return 0
   }
@@ -834,23 +834,23 @@ export function seriesSpineTexture(
   solid: boolean,
 ) {
   return canvasTexture(96, 768, (ctx, w, h) => {
-    const accent = new THREE.Color(palette.accent)
-    const paper = new THREE.Color(palette.paper)
+    const accent = new Color(palette.accent)
+    const paper = new Color(palette.paper)
     const hsl = { h: 0, s: 0, l: 0 }
     accent.getHSL(hsl)
     const hueShift = (((volume * 37) % 5) - 2) * 0.012
 
-    let bodyColor: THREE.Color
+    let bodyColor: Color
     let inkColor: string
     let bandColor: string
     if (solid) {
-      bodyColor = new THREE.Color(palette.accent).offsetHSL(hueShift, -0.2, (volume % 3) * 0.03 - 0.16)
+      bodyColor = new Color(palette.accent).offsetHSL(hueShift, -0.2, (volume % 3) * 0.03 - 0.16)
       inkColor = '#f8eed6'
       bandColor = `#${bodyColor.clone().offsetHSL(0, 0, -0.12).getHexString()}`
     } else {
       const paperHsl = { h: 0, s: 0, l: 0 }
       paper.getHSL(paperHsl)
-      bodyColor = new THREE.Color().setHSL(paperHsl.h + hueShift, Math.min(paperHsl.s + 0.05, 0.4), 0.82)
+      bodyColor = new Color().setHSL(paperHsl.h + hueShift, Math.min(paperHsl.s + 0.05, 0.4), 0.82)
       inkColor = palette.ink
       bandColor = `#${accent.getHexString()}`
     }

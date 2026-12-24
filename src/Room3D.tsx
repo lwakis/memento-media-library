@@ -1,7 +1,7 @@
 import { Suspense, lazy, memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, OrbitControls, SoftShadows } from '@react-three/drei'
-import * as THREE from 'three'
+import { ACESFilmicToneMapping, MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import type { Item, Shelf } from './types'
 import { hasWebGL } from './lib/webgl'
 import { t } from './lib/i18n'
@@ -12,6 +12,7 @@ import type { RoomConfig, Season, SmallItem } from './room/config'
 
 export * from './room/config'
 export { propShiftAfterDrag } from './room/decor'
+import { RoomSkeleton } from './components/RoomLoading'
 import { CalmContext } from './room/ambient'
 import { Figure } from './room/decor'
 export { Figure }
@@ -21,6 +22,16 @@ export { smallShiftAfterDrag } from './room/furniture'
 export { bookDims } from './room/books'
 
 const RoomEffects = lazy(() => import('./room/RoomEffects').then((m) => ({ default: m.RoomEffects })))
+
+function FirstFrame({ onReady }: { onReady: () => void }) {
+  const done = useRef(false)
+  useFrame(() => {
+    if (done.current) return
+    done.current = true
+    onReady()
+  })
+  return null
+}
 
 function CameraRig({
   cabinets,
@@ -40,19 +51,19 @@ function CameraRig({
 }) {
   const { camera, size } = useThree()
   const controls = useThree((state) => state.controls) as unknown as {
-    target: THREE.Vector3
+    target: Vector3
     update: () => void
     addEventListener: (type: string, listener: () => void) => void
     removeEventListener: (type: string, listener: () => void) => void
   } | null
-  const home = useRef({ pos: new THREE.Vector3(0, 1.66, 5.35), target: new THREE.Vector3(0, 1.28, 0) })
-  const goal = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null)
+  const home = useRef({ pos: new Vector3(0, 1.66, 5.35), target: new Vector3(0, 1.28, 0) })
+  const goal = useRef<{ pos: Vector3; target: Vector3 } | null>(null)
   const panelShift = useRef(0)
 
   /* base framing follows the viewport, the number of cases, the panel and the mobile sheet */
   useEffect(() => {
     const aspect = size.width / Math.max(size.height, 1)
-    const halfFov = THREE.MathUtils.degToRad(48) / 2
+    const halfFov = MathUtils.degToRad(48) / 2
     const narrow = aspect < 0.85
     const wide = aspect >= 1.15
     const frameWidth = cabinets === 2 ? (narrow ? 6.1 : 6.3) : narrow ? 3.25 : 3.35
@@ -89,7 +100,7 @@ function CameraRig({
   useEffect(() => {
     if (peeking) {
       const x = cabinets === 2 ? -3.42 : -2.6
-      goal.current = { pos: new THREE.Vector3(x * 0.55, 1.92, 2.55), target: new THREE.Vector3(x, 1.85, 0) }
+      goal.current = { pos: new Vector3(x * 0.55, 1.92, 2.55), target: new Vector3(x, 1.85, 0) }
       return
     }
     if (!anchor) {
@@ -99,8 +110,8 @@ function CameraRig({
     const z = anchor.zoom ? 2.42 : cabinets === 2 ? 3.15 : 2.95
     const shift = panelShift.current
     goal.current = {
-      pos: new THREE.Vector3(anchor.x * 0.82 + shift, anchor.y + 0.1, z),
-      target: new THREE.Vector3(anchor.x + shift, anchor.y, 0),
+      pos: new Vector3(anchor.x * 0.82 + shift, anchor.y + 0.1, z),
+      target: new Vector3(anchor.x + shift, anchor.y, 0),
     }
   }, [anchor, cabinets, peeking])
 
@@ -117,7 +128,7 @@ function CameraRig({
   useFrame((state, delta) => {
     /* a breath of life when the camera is at rest — never while it is flying */
     if (!goal.current && !still) {
-      const perspective = camera as THREE.PerspectiveCamera
+      const perspective = camera as PerspectiveCamera
       const fov = 48 + Math.sin(state.clock.elapsedTime * (sitting ? 0.42 : 0.26)) * (sitting ? 0.22 : 0.12)
       if (Math.abs(perspective.fov - fov) > 0.002) {
         perspective.fov = fov
@@ -169,6 +180,7 @@ export function RoomScene({
   peeking = false,
   focusDim = 1,
   still = false,
+  lite = false,
 }: {
   items: Item[]
   config: RoomConfig
@@ -247,7 +259,8 @@ export function RoomScene({
         scale={config.cabinets === 2 ? 12 : 7}
         blur={2.6}
         far={2.2}
-        resolution={calm ? 256 : 512}
+        resolution={lite ? 128 : calm ? 256 : 512}
+        frames={lite ? 1 : Infinity}
         color="#3b2415"
       />
       <OrbitControls
@@ -292,6 +305,7 @@ function Room3D({
   peeking = false,
   focusDim = 1,
   lite = false,
+  software = false,
 }: {
   items: Item[]
   config: RoomConfig
@@ -327,7 +341,10 @@ function Room3D({
   focusDim?: number
   /** weak device: skip the expensive postprocessing chain */
   lite?: boolean
+  /** CPU WebGL renderer: keep the canvas cheap and let the poster cover the first frame */
+  software?: boolean
 }) {
+  const [ready, setReady] = useState(false)
   const anchor = useMemo(() => {
     if (!focusShelf && !focusItem) return null
     const { cases, plans, shelves: bays, assigned } = layoutOf(config, items, shelves)
@@ -394,14 +411,15 @@ function Room3D({
   }
 
   return (
+    <>
     <Canvas
-      shadows
-      dpr={calm ? [1, 1.5] : [1, 2]}
+      shadows={!software}
+      dpr={software ? 1 : calm ? [1, 1.5] : [1, 2]}
       camera={{ position: [0, 1.62, 5.35], fov: 48 }}
-      gl={{ antialias: true, preserveDrawingBuffer: true }}
+      gl={{ antialias: !software, preserveDrawingBuffer: true }}
       onPointerMissed={() => onClearFocus?.()}
       onCreated={({ gl }) => {
-        gl.toneMapping = THREE.ACESFilmicToneMapping
+        gl.toneMapping = ACESFilmicToneMapping
         gl.toneMappingExposure = 0.98
       }}
     >
@@ -429,13 +447,17 @@ function Room3D({
         peeking={peeking}
         focusDim={focusDim}
         still={still}
+        lite={lite}
       />
       {lite ? null : (
         <Suspense fallback={null}>
           <RoomEffects calm={calm} compact={compact} still={still} />
         </Suspense>
       )}
+      <FirstFrame onReady={() => setReady(true)} />
     </Canvas>
+    {!ready && <div className="room-loading room-poster" aria-hidden="true"><RoomSkeleton/></div>}
+    </>
   )
 }
 

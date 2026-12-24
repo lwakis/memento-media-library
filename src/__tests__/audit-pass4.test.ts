@@ -50,6 +50,24 @@ describe('update bridge', () => {
     expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
     setWaitingWorker(null)
   })
+
+  it('reloads directly when no worker is waiting, and after a controller change', async () => {
+    vi.resetModules()
+    const updates = await import('../lib/updates')
+    const reload = vi.fn()
+    vi.stubGlobal('location', { reload })
+    try {
+      updates.applyUpdate()
+      expect(reload).toHaveBeenCalledTimes(1)
+      const postMessage = vi.fn()
+      updates.setWaitingWorker({ postMessage } as unknown as ServiceWorker)
+      updates.applyUpdate()
+      updates.onControllerChange()
+      expect(reload).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })
 
 describe('typed test fixtures (779.1)', () => {

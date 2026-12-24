@@ -1,0 +1,17 @@
+/* Styles for SettingsPage.tsx — loaded with its lazy chunk. */
+.theme-choice{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line-strong);background:rgba(255,250,240,.6);margin:18px 0 32px;border-radius:3px}
+.theme-swatch{height:32px;width:32px;background:linear-gradient(135deg,var(--wood-deep) 50%,var(--brass-mid) 50%);border:1px solid #8a6234}
+.theme-choice div{display:grid;gap:4px;flex:1}
+.theme-choice b{font-size:11px;font-weight:600;color:var(--ink-strong)}
+.theme-choice small{font-size:9px;color:var(--text-muted)}
+.theme-choice svg{color:var(--brass)}
+.archive-counts{font-size:9px;letter-spacing:.6px;color:var(--text-muted);margin:0}
+[data-theme='dark'] .theme-choice{background:rgba(255,255,255,.04)}
+[data-theme='dark'] .theme-choice b{color:var(--ink-strong)}
+[data-theme='dark'] .theme-choice small{color:var(--text-muted)}
+.theme-row{display:grid;gap:10px;margin:18px 0 32px}
+.theme-choice{width:100%;cursor:pointer;text-align:left}
+.swatch-dark{background:linear-gradient(135deg,#241a12 50%,var(--brass-light) 50%)}
+.archive-warn{color:#a3552f}
+.isbn-batch{display:grid;gap:8px;margin-bottom:16px}
+.isbn-batch textarea{min-height:70px;resize:vertical;border:1px solid var(--line);border-radius:3px;background:var(--field,#fffaf0);padding:8px;font-size:11px;color:var(--ink)}

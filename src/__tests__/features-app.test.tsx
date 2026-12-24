@@ -64,7 +64,7 @@ describe('new features in the running app', () => {
     fireEvent.click(screen.getByRole('button', { name: /Library/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Dune' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }), { target: { value: 'Dune Messiah' } })
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }, { timeout: 5000 }), { target: { value: 'Dune Messiah' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(localStorage.getItem('memento-items')).toContain('Dune Messiah'))
     fireEvent.keyDown(window, { key: 'p', ctrlKey: true })
@@ -190,7 +190,7 @@ describe('new features in the running app', () => {
         const el = document.querySelector('.form-modal')
         expect(el).not.toBeNull()
         return el as HTMLElement
-      })
+      }, { timeout: 5000 })
       fireEvent.change(within(form).getByLabelText('Title'), { target: { value: 'Midnight Book' } })
       fireEvent.click(within(form).getByRole('button', { name: /Add to archive/ }))
       await act(async () => { await Promise.resolve() })

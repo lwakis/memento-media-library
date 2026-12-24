@@ -22,9 +22,10 @@ Run locally with `npm run budget` after `npm run build`.
 | CLS | 0.00057 |
 | INP events > 50 ms | 0 |
 | 400 kbit/s + 150 ms RTT | LCP 844 ms, load 1538 ms |
-| Entry / room / CSS | 306 / 109 / 139 kB raw (97 / 30 / 28 kB gzip) |
-| Lazy shell panels | RoomPanel 5.4, SettingsPage 5.8, ItemSheet 1.3 kB gzip |
+| Entry / room / CSS | 306 / 109 / 125 kB raw (97 / 30 / 26 kB gzip) |
+| Lazy shell panels | RoomPanel 5.4 + 3.0 CSS, SettingsPage 5.8 + 0.5 CSS, ItemSheet 1.3 kB gzip |
 | Post-processing chunk | 19.9 kB gzip; requested only when the room is not lite |
+| three chunk | 191.1 KiB gzip; three.js core plus R3F/drei, whose namespace imports prevent further tree-shaking |
 | Room chunk on `/#/library` | Not requested |
 
 ## Caching strategy
@@ -55,9 +56,13 @@ copy them.
 - `navigator.connection.saveData` or a 2G effective type switches covers to thumbnail URLs.
 - `hardwareConcurrency ≤ 4` or `deviceMemory ≤ 4` disables postprocessing and soft shadows in
   the 3D room via the `lite` prop; the post-processing chunk is not requested at all on that
-  path. A software WebGL renderer (SwiftShader, llvmpipe) gets the same lite path so shader
-  compilation does not stall the first frame.
+  path. A software WebGL renderer (SwiftShader, llvmpipe) gets the same lite path, drops to DPR 1,
+  turns off shadows and antialiasing, bakes contact shadows once and keeps a shelf poster over the
+  canvas until the first frame.
 - `prefers-reduced-motion` is respected for all keyframe animations.
 - Long lists render 36 items at a time through `useIncremental`; `useCardWindow` coalesces scroll
   and resize work into one animation frame and caches grid metrics until the layout changes.
-- Room controls, Settings and the add/edit form load as separate chunks on first use.
+- Search builds a lower-case index once per archive change; typing reuses it instead of
+  re-normalising every object.
+- Room controls, Settings and the add/edit form load as separate chunks on first use, together
+  with their own CSS.

@@ -6,6 +6,7 @@
  * reads, where the data is, how to move it, and how to start over.
  */
 import type { ChangeEvent } from 'react'
+import './SettingsPage.css'
 import { Check, Download, Languages, Printer, RotateCcw, Share2, Type, Upload } from 'lucide-react'
 import type { Item, Shelf } from '../types'
 import type { RoomConfig } from '../room/config'

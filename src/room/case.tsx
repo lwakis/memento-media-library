@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useThree, type ThreeEvent } from '@react-three/fiber'
 import { useCursor } from '@react-three/drei'
-import * as THREE from 'three'
+import { AdditiveBlending, Color, MeshStandardMaterial, Plane, Vector2, Vector3 } from 'three'
 import type { Item, Shelf } from '../types'
 import type {
   Arrangement, BookShape, Cabinet, FigureChoice, FigureVariant, RoomConfig, ShelfKind, SideArt, SideProp,
@@ -173,9 +173,9 @@ function DraggableProp({
   const gl = useThree((state) => state.gl)
   const camera = useThree((state) => state.camera)
   const raycaster = useThree((state) => state.raycaster)
-  const floor = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), [])
-  const hit = useMemo(() => new THREE.Vector3(), [])
-  const pointer = useMemo(() => new THREE.Vector2(), [])
+  const floor = useMemo(() => new Plane(new Vector3(0, 1, 0), 0), [])
+  const hit = useMemo(() => new Vector3(), [])
+  const pointer = useMemo(() => new Vector2(), [])
   const origin = useRef<{ x: number; z: number; shift: [number, number] } | null>(null)
   useCursor(dragging)
 
@@ -358,7 +358,7 @@ function Bookcase({
 
   const boardColor = useMemo(() => {
     if (cab.board === 'match') return null
-    const color = new THREE.Color(finish.base)
+    const color = new Color(finish.base)
     if (cab.board === 'light') color.offsetHSL(0, -0.05, 0.14)
     else if (cab.board === 'white') color.set('#f2ede3')
     else color.offsetHSL(0, 0.02, -0.13)
@@ -367,11 +367,11 @@ function Bookcase({
 
   const boardMaterial = useMemo(
     () =>
-      new THREE.MeshStandardMaterial({
+      new MeshStandardMaterial({
         map: boardColor ? null : wood,
         bumpMap: boardColor ? null : wood,
         bumpScale: 0.0035,
-        color: boardColor ?? new THREE.Color('#ffffff'),
+        color: boardColor ?? new Color('#ffffff'),
         roughness: 0.68,
       }),
     [boardColor, wood],
@@ -558,7 +558,7 @@ function Bookcase({
             {/* the strip washes the board below it, so the glow reads on the spines */}
             <mesh position={[0, oy - 0.02, 0.095]} rotation={[-Math.PI / 2, 0, 0]}>
               <planeGeometry args={[INNER_W - 0.2, CASE.d * 0.62]} />
-              <meshBasicMaterial color="#ffb96b" transparent opacity={lit ? 0.13 : 0.07} depthWrite={false} blending={THREE.AdditiveBlending} />
+              <meshBasicMaterial color="#ffb96b" transparent opacity={lit ? 0.13 : 0.07} depthWrite={false} blending={AdditiveBlending} />
             </mesh>
             <pointLight position={[0, oy + clear - 0.1, 0.18]} intensity={lit ? 0.62 : 0.34} distance={1.5} color="#ffcb92" />
           </group>

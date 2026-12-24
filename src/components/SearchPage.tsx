@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, type ReactNode } from 'react'
 import { Quote, Search } from 'lucide-react'
 import type { Item } from '../types'
-import { searchLibrary } from '../lib/search'
+import { buildSearchIndex, searchLibrary } from '../lib/search'
 import { Cover } from './shelf'
 import { creatorOf } from '../lib/display'
 import { count, t } from '../lib/i18n'
@@ -20,7 +20,8 @@ type Props = {
 export function SearchPage({ items, query, onOpen, renderCard, onClear, history = [], onQuery }: Props) {
   const deferredQuery = useDeferredValue(query)
   const trimmed = deferredQuery.trim()
-  const result = useMemo(() => searchLibrary(items, trimmed), [items, trimmed])
+  const index = useMemo(() => buildSearchIndex(items), [items])
+  const result = useMemo(() => searchLibrary(items, trimmed, index), [items, trimmed, index])
 
   return (
     <div className="library-page search-page">

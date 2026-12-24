@@ -37,8 +37,9 @@ describe('the documentation pass in the running app', () => {
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revoke })
     render(<App/>)
     fireEvent.click(within(document.querySelector('.sidebar') as HTMLElement).getByRole('button', { name: 'Settings' }))
+    await waitFor(() => expect(document.querySelector('.settings-card:not([aria-busy])')).toBeInTheDocument(), { timeout: 5000 })
     for (const name of ['Export CSV', 'Reading history', 'Goodreads CSV', 'Letterboxd CSV']) {
-      fireEvent.click(await screen.findByRole('button', { name }))
+      fireEvent.click(await screen.findByRole('button', { name }, { timeout: 5000 }))
     }
     expect(create).toHaveBeenCalledTimes(4)
     await waitFor(() => expect(revoke).toHaveBeenCalledTimes(4), { timeout: 2000 })

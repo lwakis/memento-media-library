@@ -795,7 +795,7 @@ describe('making the room yours', () => {
       const panel = document.querySelector('.customize-panel')
       expect(panel).not.toBeNull()
       return panel as HTMLElement
-    })
+    }, { timeout: 5000 })
   }
   /* the panel is three tabs now, so a test walks to the right one like a person */
   const panelTab = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
@@ -1056,7 +1056,7 @@ describe('the flat pages', () => {
       const el = document.querySelector('.customize-panel')
       expect(el).not.toBeNull()
       return el as HTMLElement
-    })
+    }, { timeout: 5000 })
 
     await user.click(within(panel).getByRole('button', { name: 'Two bookcases' }))
     await user.click(within(panel).getByRole('button', { name: 'Left bookcase' }))
@@ -1267,7 +1267,7 @@ describe('a room with more to play with', () => {
       const panel = document.querySelector('.customize-panel')
       expect(panel).not.toBeNull()
       return panel as HTMLElement
-    })
+    }, { timeout: 5000 })
   }
   /* the panel is three tabs now, so a test walks to the right one like a person */
   const panelTab = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
@@ -1447,7 +1447,7 @@ describe('the rituals you can set', () => {
       const panel = document.querySelector('.customize-panel')
       expect(panel).not.toBeNull()
       return panel as HTMLElement
-    })
+    }, { timeout: 5000 })
   }
   const panelTab = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
     const panel = document.querySelector('.customize-panel') as HTMLElement
@@ -1551,7 +1551,7 @@ describe('the shape of the shelves', () => {
       const el = document.querySelector('.customize-panel')
       expect(el).not.toBeNull()
       return el as HTMLElement
-    })
+    }, { timeout: 5000 })
     await user.click(within(panel).getByRole('tab', { name: 'The shelves' }))
     return panel
   }

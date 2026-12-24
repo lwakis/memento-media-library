@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useCursor } from '@react-three/drei'
-import * as THREE from 'three'
+import { AdditiveBlending, Color, DoubleSide, Group, MathUtils, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, SRGBColorSpace, Texture, TextureLoader } from 'three'
 import type { Item } from '../types'
 import type { BookShape } from './config'
 import { FORMAT_SCALE, formatOf, hashOf, isSoftCover, platformOf, thicknessOf } from './config'
@@ -60,11 +60,11 @@ export type PlacedBook = { item: Item; x: number; lean: number; z: number; dims:
 
 
 function useCoverTexture(url?: string) {
-  const [texture, setTexture] = useState<THREE.Texture | null>(null)
+  const [texture, setTexture] = useState<Texture | null>(null)
   useEffect(() => {
     if (!url) return
     let alive = true
-    const loader = new THREE.TextureLoader()
+    const loader = new TextureLoader()
     loader.setCrossOrigin('anonymous')
     loader.load(
       url,
@@ -73,7 +73,7 @@ function useCoverTexture(url?: string) {
           tex.dispose()
           return
         }
-        tex.colorSpace = THREE.SRGBColorSpace
+        tex.colorSpace = SRGBColorSpace
         tex.anisotropy = 8
         setTexture(tex)
       },
@@ -88,7 +88,7 @@ function useCoverTexture(url?: string) {
 }
 
 /** concentric grooves, used as a bump map so a record catches the light like a record */
-let GROOVE_TEXTURE: THREE.Texture | null = null
+let GROOVE_TEXTURE: Texture | null = null
 function grooveTexture() {
   if (GROOVE_TEXTURE) return GROOVE_TEXTURE
   GROOVE_TEXTURE = canvasTexture(512, 512, (ctx, w, h) => {
@@ -134,8 +134,8 @@ export function Book({
   const [hovered, setHovered] = useState(false)
   const [dragging, setDragging] = useState(false)
   const calm = useCalm()
-  const group = useRef<THREE.Group>(null)
-  const glow = useRef<THREE.MeshBasicMaterial>(null)
+  const group = useRef<Group>(null)
+  const glow = useRef<MeshBasicMaterial>(null)
   const gl = useThree((state) => state.gl)
   const origin = useRef<{ x: number; moved: boolean } | null>(null)
   useCursor(hovered || dragging)
@@ -144,21 +144,21 @@ export function Book({
   const generatedCover = useMemo(() => (item.kind === 'Music Album' ? coverArtTexture(item) : null), [item])
 
   const materials = useMemo(() => {
-    const board = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(item.spine).offsetHSL(0, 0, ((seed % 5) - 2) * 0.012),
+    const board = new MeshStandardMaterial({
+      color: new Color(item.spine).offsetHSL(0, 0, ((seed % 5) - 2) * 0.012),
       roughness: gloss ? 0.5 : 0.82,
       metalness: gloss ? 0.08 : 0,
     })
-    const paper = new THREE.MeshStandardMaterial({ color: '#efe3c9', roughness: 0.95 })
+    const paper = new MeshStandardMaterial({ color: '#efe3c9', roughness: 0.95 })
     const face =
       item.kind === 'Music Album'
-        ? new THREE.MeshStandardMaterial({
+        ? new MeshStandardMaterial({
             map: cover ?? generatedCover ?? undefined,
             color: cover ? '#ffffff' : '#ded4c4',
             roughness: 0.55,
             metalness: 0.06,
           })
-        : new THREE.MeshPhysicalMaterial({
+        : new MeshPhysicalMaterial({
             map: spineTexture(item),
             roughness: soft ? 0.96 : gloss ? 0.42 : 0.88,
             metalness: gloss ? 0.18 : 0,
@@ -166,7 +166,7 @@ export function Book({
             clearcoatRoughness: 0.22,
             sheen: gloss ? 0 : soft ? 0.92 : 0.7,
             sheenRoughness: soft ? 1 : 0.9,
-            sheenColor: new THREE.Color(shade(item.spine, soft ? 0.4 : 0.28)),
+            sheenColor: new Color(shade(item.spine, soft ? 0.4 : 0.28)),
           })
     return [board, board, paper, paper, face, board]
   }, [item, cover, generatedCover, gloss, seed])
@@ -174,8 +174,8 @@ export function Book({
   useFrame((state) => {
     if (!group.current) return
     const rest = highlighted ? 0.085 : 0.02
-    group.current.position.z = THREE.MathUtils.lerp(group.current.position.z, dragging ? 0.24 : hovered ? 0.09 : rest, 0.18)
-    group.current.position.x = THREE.MathUtils.lerp(group.current.position.x, x, 0.2)
+    group.current.position.z = MathUtils.lerp(group.current.position.z, dragging ? 0.24 : hovered ? 0.09 : rest, 0.18)
+    group.current.position.x = MathUtils.lerp(group.current.position.x, x, 0.2)
     if (glow.current) {
       glow.current.opacity = calm ? 0.42 : 0.34 + 0.2 * (0.5 + 0.5 * Math.sin(state.clock.elapsedTime * 2.6))
     }
@@ -232,7 +232,7 @@ export function Book({
               transparent
               opacity={0.62}
               depthWrite={false}
-              blending={THREE.AdditiveBlending}
+              blending={AdditiveBlending}
             />
           </mesh>
           {/* a small lamp in front, so the spine itself warms up and the neighbours catch it */}
@@ -275,7 +275,7 @@ export function Book({
           {/* the paper inner sleeve, just behind the disc */}
           <mesh position={[-0.01, -0.0022, -0.004]} rotation={[Math.PI / 2, 0, 0]}>
             <circleGeometry args={[0.148, 48]} />
-            <meshStandardMaterial color="#efe6d4" roughness={0.92} side={THREE.DoubleSide} />
+            <meshStandardMaterial color="#efe6d4" roughness={0.92} side={DoubleSide} />
           </mesh>
           <mesh position={[0, 0.0016, 0]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.048, 0.048, 0.0028, 32]} />
@@ -302,7 +302,7 @@ export function Book({
       {hasBookmark && item.kind !== 'Music Album' && (
         <mesh position={[dims.t * 0.16, dims.h - 0.055, dims.d / 2 + 0.004]} castShadow>
           <planeGeometry args={[0.014, 0.11]} />
-          <meshStandardMaterial color="#a83b31" roughness={0.78} side={THREE.DoubleSide} />
+          <meshStandardMaterial color="#a83b31" roughness={0.78} side={DoubleSide} />
         </mesh>
       )}
     </group>
@@ -324,9 +324,9 @@ export function FaceOut({
 }) {
   const [hovered, setHovered] = useState(false)
   const calm = useCalm()
-  const glow = useRef<THREE.MeshBasicMaterial>(null)
+  const glow = useRef<MeshBasicMaterial>(null)
   useCursor(hovered)
-  const group = useRef<THREE.Group>(null)
+  const group = useRef<Group>(null)
   const cover = useCoverTexture(item.cover)
   const generated = useMemo(() => coverArtTexture(item), [item])
   const faceWidth =
@@ -334,16 +334,16 @@ export function FaceOut({
   const faceHeight = item.kind === 'Game' ? bookDims(item, shapes).h + 0.02 : 0.335
 
   const materials = useMemo(() => {
-    const board = new THREE.MeshStandardMaterial({ color: new THREE.Color(item.spine), roughness: 0.7 })
-    const paper = new THREE.MeshStandardMaterial({ color: '#efe3c9', roughness: 0.95 })
-    const face = new THREE.MeshStandardMaterial({ map: cover ?? generated, color: cover ? '#d2c4ae' : '#ffffff', roughness: 0.72 })
+    const board = new MeshStandardMaterial({ color: new Color(item.spine), roughness: 0.7 })
+    const paper = new MeshStandardMaterial({ color: '#efe3c9', roughness: 0.95 })
+    const face = new MeshStandardMaterial({ map: cover ?? generated, color: cover ? '#d2c4ae' : '#ffffff', roughness: 0.72 })
     return [board, board, paper, paper, face, board]
   }, [item, cover, generated])
 
   useFrame((state) => {
     if (!group.current) return
     const rest = highlighted ? 0.005 : -0.03
-    group.current.position.z = THREE.MathUtils.lerp(group.current.position.z, hovered ? 0.02 : rest, 0.16)
+    group.current.position.z = MathUtils.lerp(group.current.position.z, hovered ? 0.02 : rest, 0.16)
     if (glow.current) glow.current.opacity = calm ? 0.42 : 0.34 + 0.2 * (0.5 + 0.5 * Math.sin(state.clock.elapsedTime * 2.6))
   })
 
@@ -372,7 +372,7 @@ export function FaceOut({
             transparent
             opacity={0.62}
             depthWrite={false}
-            blending={THREE.AdditiveBlending}
+            blending={AdditiveBlending}
           />
         </mesh>
       )}
@@ -421,9 +421,9 @@ export function LyingBook({
   useCursor(hovered)
   const cover = useMemo(() => coverArtTexture(item), [item])
   const materials = useMemo(() => {
-    const paper = new THREE.MeshStandardMaterial({ color: '#efe4cc', roughness: 0.95 })
-    const board = new THREE.MeshStandardMaterial({ color: new THREE.Color(item.spine), roughness: 0.84 })
-    const face = new THREE.MeshStandardMaterial({ map: cover, roughness: 0.68 })
+    const paper = new MeshStandardMaterial({ color: '#efe4cc', roughness: 0.95 })
+    const board = new MeshStandardMaterial({ color: new Color(item.spine), roughness: 0.84 })
+    const face = new MeshStandardMaterial({ map: cover, roughness: 0.68 })
     /* +X and -X are the page edges, +Y is the cover, +Z is the spine */
     return [paper, paper, face, board, board, paper]
   }, [cover, item.spine])
@@ -451,7 +451,7 @@ export function LyingBook({
             transparent
             opacity={0.5}
             depthWrite={false}
-            blending={THREE.AdditiveBlending}
+            blending={AdditiveBlending}
           />
         </mesh>
       )}
@@ -539,18 +539,18 @@ const CASE_LABELS = [
  * label at the foot. Flat colour was what made the anonymous runs read as a
  * block of plastic next to the real thing.
  */
-const CASE_TEXTURES = new Map<string, THREE.Texture>()
+const CASE_TEXTURES = new Map<string, Texture>()
 
 function caseSpineTexture(plan: MediaKind, color: string, label: string, seed: number) {
   /* a shelf holds dozens of these, so identical spines share one texture */
   const key = `${plan}|${color}|${label}|${seed % 3}`
   const cached = CASE_TEXTURES.get(key)
   if (cached) return cached
-  const base = new THREE.Color(color)
+  const base = new Color(color)
   const hsl = { h: 0, s: 0, l: 0 }
   base.getHSL(hsl)
-  const body = new THREE.Color().setHSL(hsl.h, Math.min(hsl.s, 0.5), Math.max(0.1, Math.min(0.22, hsl.l * 0.62)))
-  const accent = new THREE.Color(color).offsetHSL(0, 0.04, 0.2)
+  const body = new Color().setHSL(hsl.h, Math.min(hsl.s, 0.5), Math.max(0.1, Math.min(0.22, hsl.l * 0.62)))
+  const accent = new Color(color).offsetHSL(0, 0.04, 0.2)
   const texture = canvasTexture(72, 576, (ctx, w, h) => {
     const grad = ctx.createLinearGradient(0, 0, w, 0)
     grad.addColorStop(0, `#${body.clone().offsetHSL(0, 0, -0.04).getHexString()}`)
@@ -627,11 +627,11 @@ export function MediaRun({ start, end, seed, plan }: { start: number; end: numbe
   const materials = useMemo(
     () =>
       cases.map((item, index) => {
-        const board = new THREE.MeshStandardMaterial({
-          color: new THREE.Color(item.color).offsetHSL(0, -0.2, -0.24),
+        const board = new MeshStandardMaterial({
+          color: new Color(item.color).offsetHSL(0, -0.2, -0.24),
           roughness: 0.6,
         })
-        const face = new THREE.MeshStandardMaterial({
+        const face = new MeshStandardMaterial({
           map: caseSpineTexture(plan, item.color, item.label, seed + index),
           roughness: 0.58,
         })
@@ -701,9 +701,9 @@ export function SeriesRun({ run }: { run: SeriesRunData }) {
   const materials = useMemo(
     () =>
       run.books.map((book) => {
-        const board = new THREE.MeshStandardMaterial({ color: new THREE.Color(run.palette.accent), roughness: 0.78 })
-        const paper = new THREE.MeshStandardMaterial({ color: '#e9dcc2', roughness: 0.95 })
-        const face = new THREE.MeshStandardMaterial({ map: seriesSpineTexture(run.palette, book.vol, run.label, run.solid), roughness: 0.74 })
+        const board = new MeshStandardMaterial({ color: new Color(run.palette.accent), roughness: 0.78 })
+        const paper = new MeshStandardMaterial({ color: '#e9dcc2', roughness: 0.95 })
+        const face = new MeshStandardMaterial({ map: seriesSpineTexture(run.palette, book.vol, run.label, run.solid), roughness: 0.74 })
         return [board, board, paper, paper, face, board]
       }),
     [run],

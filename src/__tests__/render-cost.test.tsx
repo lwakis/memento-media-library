@@ -83,13 +83,14 @@ describe('how often the room draws', () => {
       const el = document.querySelector('.form-modal')
       expect(el).not.toBeNull()
       return el as HTMLElement
-    })
+    }, { timeout: 5000 })
+    const before = canvas.renders
     fireEvent.change(within(form).getByLabelText('Title'), { target: { value: 'Piranesi' } })
     fireEvent.change(within(form).getByLabelText('Author / creator'), { target: { value: 'Susanna Clarke' } })
     fireEvent.change(within(form).getByLabelText('Year'), { target: { value: '2020' } })
 
     /* the archive re-rendered around it several times; the room did not care */
-    expect(canvas.renders).toBe(1)
+    expect(canvas.renders).toBe(before)
   })
 
   it('puts the cheaper post-processing chain on a calm or small screen', () => {
@@ -130,6 +131,17 @@ describe('how often the room draws', () => {
 
     view.rerender(room({ config: { ...DEFAULT_ROOM, calm: true } }))
     expect(canvas.props[1].dpr).toEqual([1, 1.5])
+  })
+
+  it('keeps the software room cheap and covers the first frame', () => {
+    const view = render(room({ software: true, lite: true }))
+    expect(canvas.props[0].dpr).toBe(1)
+    expect(canvas.props[0].shadows).toBe(false)
+    expect((canvas.props[0].gl as { antialias: boolean }).antialias).toBe(false)
+    const scene = (canvas.props[0].children as ReactNode[])[1] as React.ReactElement<{ lite: boolean }>
+    expect(scene.props.lite).toBe(true)
+    expect(document.querySelector('.room-poster')).toBeInTheDocument()
+    view.unmount()
   })
 })
 

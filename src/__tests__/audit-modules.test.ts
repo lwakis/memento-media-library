@@ -3,7 +3,7 @@ import { backupDue, daysSinceExport, markExported, readLastExport, snoozeBackup 
 import { itemsToCsv, readingsToCsv, csvCell, CSV_COLUMNS } from '../lib/exportCsv'
 import { DEFAULT_BOOKS, finishedIn, goalProgress, readGoal, saveGoal } from '../lib/goal'
 import { hashFor, parseHash, slugFor, titleFor, PAGES, DEFAULT_PAGE } from '../lib/route'
-import { searchLibrary } from '../lib/search'
+import { buildSearchIndex, searchLibrary } from '../lib/search'
 import { keysWithPrefix, readJson, readRaw, removeRaw, resetStorageState, storageHealthy, writeJson, writeRaw } from '../lib/storage'
 import { normalizeItem } from '../lib/dates'
 import type { Item } from '../types'
@@ -125,6 +125,17 @@ describe('one search over the archive', () => {
     expect(searchLibrary(library, 'dune-ish').items[0].id).toBe('b')
     expect(searchLibrary(library, 'Dune fiction').items[0].id).toBe('b')
     expect(searchLibrary(library, '123dune').items[0].id).toBe('b')
+  })
+
+  it('reuses a prebuilt index for repeated queries', () => {
+    const library = [
+      item({ id: 'a', title: 'The Dune', notes: [{ id: 'n', text: 'a note about spice', added: '2026-01-01' }] }),
+      item({ id: 'b', title: 'Other', creator: 'Frank Herbert' }),
+    ]
+    const index = buildSearchIndex(library)
+    expect(searchLibrary(library, 'dune', index).items.map((entry) => entry.id)).toEqual(['a'])
+    expect(searchLibrary(library, 'spice', index).notes).toHaveLength(1)
+    expect(searchLibrary(library, 'Herbert', index).items[0].id).toBe('b')
   })
 
   it('sorts notes newest first and objects by score', () => {

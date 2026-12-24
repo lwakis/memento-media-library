@@ -1,11 +1,14 @@
 import '@testing-library/jest-dom/vitest'
 import { afterEach, vi } from 'vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { MockIntersectionObserver } from './intersection'
 import { installDictionary } from '../lib/i18n'
 import { RU_DICT } from '../lib/i18n.ru'
 import { resetStorageState } from '../lib/storage'
 import { setWriteDelay } from '../lib/debouncedWrite'
+
+/* lazy chunks can take a moment under a full parallel run */
+configure({ asyncUtilTimeout: 5000 })
 
 /* the production app loads this chunk on demand; tests keep the full dictionary ready */
 installDictionary(RU_DICT)
