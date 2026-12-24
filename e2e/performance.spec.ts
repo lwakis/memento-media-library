@@ -56,6 +56,9 @@ test('home meets the Core Web Vitals budget', async ({ page }) => {
 test('the room chunk is not fetched by the flat library', async ({ page }) => {
   const fetched: string[] = []
   page.on('request', (r) => { if (/\.js$/.test(r.url())) fetched.push(r.url()) })
-  await page.goto('#/library', { waitUntil: 'networkidle' })
+  /* wait for the rendered library, not networkidle: external cover art can take
+     tens of seconds and would time the navigation out before the assertion runs */
+  await page.goto('#/library', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('heading', { name: 'Everything you keep.' })).toBeVisible()
   expect(fetched.some((u) => /Room3D|three|postprocessing/.test(u))).toBeFalsy()
 })
