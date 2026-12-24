@@ -1634,7 +1634,7 @@ describe('the state of things, in one click', () => {
     const before = cardTitles()[0]
 
     await user.click(within(document.querySelector('.topbar') as HTMLElement).getByRole('button', { name: /Add to archive/ }))
-    await user.type(screen.getByLabelText('Title'), 'A Book Added Today')
+    await user.type(await screen.findByLabelText('Title'), 'A Book Added Today')
     await user.click(within(document.querySelector('.form-modal') as HTMLElement).getByRole('button', { name: /Add to archive/ }))
     await user.click(screen.getByRole('button', { name: 'Close' }))
 
@@ -1766,7 +1766,7 @@ describe('pages, passes and the dates they leave', () => {
   it('counts a new book by its pages from the first day', async () => {
     const { user } = setup()
     await user.click(within(document.querySelector('.topbar') as HTMLElement).getByRole('button', { name: /Add to archive/ }))
-    await user.type(screen.getByLabelText('Title'), 'A Book With Pages')
+    await user.type(await screen.findByLabelText('Title'), 'A Book With Pages')
     await user.type(screen.getByLabelText('Pages'), '20 / 200')
     await user.click(within(document.querySelector('.form-modal') as HTMLElement).getByRole('button', { name: /Add to archive/ }))
     const dialog = screen.getByRole('dialog')

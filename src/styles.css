@@ -560,12 +560,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .settings-card{max-width:650px}
 .settings-card p{font-size:11px;color:var(--text-soft);margin:-10px 0 20px}
 
-
-
-
-
-
-
 /* ------------------------------ overlays ------------------------------ */
 .detail-backdrop,.modal-backdrop{
   position:fixed;inset:0;background:rgba(45,30,18,.46);backdrop-filter:blur(7px);
@@ -751,27 +745,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .room-chips button:hover{background:var(--surface-solid)}
 .room-chips button.on{background:var(--wood-deep);color:#f7e7c9;border-color:var(--wood-deep)}
 
-
-
 .panel-head .close-btn{position:static;width:28px;height:28px;flex:0 0 auto}
-
 
 .panel-label{display:block;font-size:8px;letter-spacing:1.5px;color:var(--text-muted);font-weight:600;margin-bottom:10px}
 
-
-
-
 .swatch.on{border-color:#a87a43;box-shadow:0 0 0 2px rgba(168,122,67,.16)}
-
-
 
 .segmented button.on{background:var(--surface-solid);color:#6b4a2b;box-shadow:0 2px 6px rgba(74,48,25,.12);font-weight:600}
 .segmented.three button{font-size:8.5px}
 .segmented.four button{font-size:8.5px;padding:0 2px}
-
-
-
-
 
 .style-card.on{border-color:#a87a43;background:var(--surface-solid);box-shadow:0 0 0 2px rgba(168,122,67,.14)}
 .style-card.on b{color:#6b4a2b}
@@ -786,36 +768,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .thumb-floating{background:linear-gradient(#fbf7ee,#efe6d6)}
 .thumb-floating::before{content:'';position:absolute;left:6px;right:6px;top:5px;bottom:5px;background:repeating-linear-gradient(#a98a68 0 3px,#0000 3px 11px)}
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 .display-picks button.on{background:#6b4a2b;border-color:#6b4a2b;color:#fdf3e2;font-weight:600}
 
 [data-theme='dark'] .display-picks button.on{background:var(--brass-light);border-color:var(--brass-light);color:#2a1e15}
-
-
-
-
-
 
 .shelf-row .stepper button{width:19px;height:24px;font-size:11px}
 .shelf-row .stepper b{min-width:16px;font-size:9.5px}
@@ -823,11 +778,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .stepper button{width:24px;height:22px;border:0;background:var(--surface-solid);color:#8e6a44;font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center}
 .stepper button:hover{background:#f1e5d1}
 .stepper b{min-width:22px;text-align:center;font-size:10px;font-weight:600;color:#5c4530}
-
-
-
-
-
 
 /* ------------------------------ responsive ------------------------------ */
 @media(max-width:1100px){
@@ -949,7 +899,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .room-chips::-webkit-scrollbar{display:none}
 }
 
-
 /* --- empty states & onboarding --- */
 .empty-shelf-note{display:flex;flex-direction:column;align-items:center;gap:11px;text-align:center}
 .shelf-fill-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(246,222,181,.45);background:rgba(255,241,213,.08);color:#f3e2c4;border-radius:2px;padding:7px 11px;font-size:9px;letter-spacing:.4px;cursor:pointer;font-family:'DM Sans',sans-serif}
@@ -1050,19 +999,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 [data-theme='dark'] .room-chips button.on{background:rgba(201,163,101,.18);border-color:var(--brass);color:#f3e3c6}
 [data-theme='dark'] .room-customize{background:rgba(255,255,255,.06);border-color:var(--line-strong);color:var(--ink-soft)}
 
-
-
-
-
-
 [data-theme='dark'] .segmented button.on{background:#3b2e22;color:#f0d9b3;box-shadow:0 2px 6px rgba(0,0,0,.35)}
-
-
 
 [data-theme='dark'] .empty-state{color:var(--text-muted)}
 [data-theme='dark'] .empty-state h3{color:var(--ink-strong)}
 [data-theme='dark'] .settings-card p{color:var(--text-soft)}
-
 
 [data-theme='dark'] .modal-head h2{color:var(--ink-strong)}
 [data-theme='dark'] .form-fields label{color:var(--text-soft)}
@@ -1072,9 +1013,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 /* --- theme switch --- */
 
-
 .theme-choice.on{border-color:var(--brass);box-shadow:0 0 0 1px var(--brass-light)}
-
 
 /* --- small utilities --- */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -1357,15 +1296,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .ambience-volume b{font-size:9px;font-weight:600;color:var(--text-muted);min-width:28px;text-align:right}
 .ambience-note{margin:0;font-size:8.5px;line-height:1.5;color:var(--text-muted)}
 
-
-
-
-
-
-
-
-
-
 [data-theme='dark'] .ambience-btn{background:rgba(255,255,255,.05);color:var(--text-soft)}
 [data-theme='dark'] .ambience-btn:hover,[data-theme='dark'] .ambience-btn.on{background:rgba(201,163,101,.12);color:#e8cfa4}
 [data-theme='dark'] .ambience-dot{border-color:#2a2019}
@@ -1374,10 +1304,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 [data-theme='dark'] .ambience-option:hover{background:rgba(201,163,101,.1);color:#e8cfa4}
 [data-theme='dark'] .ambience-option.on{background:rgba(201,163,101,.16);border-color:var(--brass);color:#e8cfa4}
 [data-theme='dark'] .ambience-option.on small{color:#b79a6c}
-
-
-
-
 
 @media (max-width:760px){
   .top-actions .icon-btn[aria-label="About this archive"]{display:none}
@@ -1399,37 +1325,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 .panel-shell{position:absolute;top:84px;right:40px;width:320px;max-height:calc(100% - 152px);display:flex;z-index:3}
 
-
-
-
-
-
-
-
-
-
 .panel-tabs button.on{background:var(--surface-solid);color:var(--wood-deep);box-shadow:0 2px 6px rgba(74,48,25,.14)}
-
-
-
-
-
-
-
-
 
 /* the type floor used to be 7px — nobody reads 7px */
 .panel-label{font-size:10.5px;letter-spacing:1.1px;color:var(--text-muted)}
 
-
-
-
-
 .segmented.three button,.segmented.four button{font-size:10.5px}
-
-
-
-
 
 .eyebrow{font-size:10px;letter-spacing:1.8px}
 
@@ -1544,11 +1445,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* a tighter footer buys the body another 30px of height */
 .panel-shell{top:78px;max-height:calc(100% - 138px)}
 
-
-
-
-
-
 @media (max-width: 760px){
   .room-tour{left:12px;right:12px;width:auto;bottom:98px;padding:14px}
   .tour-text p{max-width:none}
@@ -1559,7 +1455,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 .rl-row{justify-content:space-between}
 .room-chips{max-width:min(880px,62vw)}
-
 
 /* ------------------- a room you want to stay in ------------------- */
 .room-tool.on{background:var(--wood-deep);color:#f7e7c9;border-color:var(--wood-deep)}
@@ -1580,30 +1475,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 .sit-pill kbd{font:inherit;opacity:.55;font-size:8.5px}
 
-
-
-
-
-
-
-
-
 .comfort-toggle.on{border-color:var(--brass-mid);background:rgba(255,250,240,.9)}
-
-
-
-
-
 
 .comfort-toggle.on i{background:#a87a43;border-color:#a87a43;box-shadow:inset 0 0 0 2px #fffaf0}
 
 [data-theme='dark'] .room-tool.on,[data-theme='dark'] .sit-pill button{background:#c9a06a;color:#2a1c12;border-color:#c9a06a}
 [data-theme='dark'] .sit-pill{background:rgba(28,21,16,.92);color:#dfcbb0;border-color:var(--line-strong)}
 
-
 [data-theme='dark'] .comfort-toggle.on{background:rgba(55,41,30,.7);border-color:#a87a43}
-
-
 
 [data-theme='dark'] .comfort-toggle.on i{background:#c9a06a;border-color:#c9a06a}
 
@@ -1621,9 +1500,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   color:#6b4f33;font-size:10px;font-weight:600;letter-spacing:1px;font-variant-numeric:tabular-nums;
   box-shadow:0 6px 18px rgba(74,48,25,.1);
 }
-
-
-
 
 .segmented.five button{font-size:8px;padding:0 1px;letter-spacing:-.2px}
 
@@ -1646,7 +1522,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 [data-theme='dark'] .wake-pill{background:rgba(28,21,16,.86);color:#b39b80}
 [data-theme='dark'] .wake-pill b{color:#f0e0c6}
 
-
 @media (max-width:760px){
   .room-meta{top:14px;right:14px;gap:6px}
   .room-hour{height:32px;padding:0 8px;font-size:9px}
@@ -1668,9 +1543,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media (prefers-reduced-motion:reduce){.detail-backdrop.side-card .detail-modal.room-card{animation:none}}
 
 /* ------------------ the little rituals in the room ------------------ */
-
-
-
 
 .focus-steps .stepper b{min-width:48px;font-size:9.5px}
 .focus-pill svg{color:#a87a43}
@@ -1851,7 +1723,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .dupe-note .text-link{font-size:11px}
 .field-spacer{display:block}
 
-
 .app-fallback{min-height:100vh;display:grid;place-items:center;padding:30px;background:#f6ede0;color:#3c2f24}
 .app-fallback>div{max-width:420px;text-align:center}
 .app-fallback h2{font-family:'Playfair Display',serif;font-weight:400;font-size:28px;margin:0 0 8px}
@@ -1915,7 +1786,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .nav-caption{font-size:10px}
 .eyebrow{letter-spacing:.6px}
 
-
 .atmosphere-toggle.on{color:var(--brass-deep);font-weight:600}
 .continue-section{margin-top:8px}
 
@@ -1952,7 +1822,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .custom-row input{height:30px;min-width:0;border:1px solid var(--line);border-radius:3px;background:var(--field,#fffaf0);padding:0 7px;font-size:11px}
 .form-errors{border:1px solid #b4483a;background:rgba(180,72,58,.08);border-radius:4px;padding:8px 12px;margin:8px 0}
 .form-errors p{margin:2px 0;font-size:11px;color:#a2382d}
-
 
 .trash-list{display:grid;gap:6px;margin:8px 0 18px}
 .trash-list>div{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:4px;padding:8px 12px;font-size:11px}

@@ -21,6 +21,7 @@ function CoverThumb({ candidate, onDead }: { candidate: CoverCandidate; onDead: 
       src={src}
       alt=""
       loading="lazy"
+      decoding="async"
       onError={() => {
         if (stepped) onDead()
         else {

@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, OrbitControls, SoftShadows } from '@react-three/drei'
 import { ACESFilmicToneMapping, MathUtils, PerspectiveCamera, Vector3 } from 'three'
@@ -345,6 +345,7 @@ function Room3D({
   software?: boolean
 }) {
   const [ready, setReady] = useState(false)
+  const markReady = useCallback(() => setReady(true), [])
   const anchor = useMemo(() => {
     if (!focusShelf && !focusItem) return null
     const { cases, plans, shelves: bays, assigned } = layoutOf(config, items, shelves)
@@ -454,7 +455,7 @@ function Room3D({
           <RoomEffects calm={calm} compact={compact} still={still} />
         </Suspense>
       )}
-      <FirstFrame onReady={() => setReady(true)} />
+      <FirstFrame onReady={markReady} />
     </Canvas>
     {!ready && <div className="room-loading room-poster" aria-hidden="true"><RoomSkeleton/></div>}
     </>

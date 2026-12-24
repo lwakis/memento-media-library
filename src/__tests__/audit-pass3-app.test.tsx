@@ -120,6 +120,7 @@ describe('the second audit, closed in the running app', () => {
   it('hides the barcode button when the browser cannot scan', async () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Add to archive' }))
+    await waitFor(() => expect(document.querySelector('.form-modal')).toBeInTheDocument())
     expect(screen.queryByRole('button', { name: /Scan barcode/ })).not.toBeInTheDocument()
   })
 })

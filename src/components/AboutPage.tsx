@@ -50,7 +50,7 @@ export function AboutPage({
           <Lock size={20} />
           <h2>{t('Where the data is')}</h2>
           <p>{t('In this browser only. There is no account, no cloud and no sync. Export a JSON file now and then — it is the only real backup, and it can be imported on another device.')}</p>
-          <a className="outline-btn" href={doc(ru ? 'privacy.ru' : 'privacy')} target="_blank" rel="noreferrer">{t('Privacy')}</a>
+          <a className="outline-btn" href={doc(ru ? 'privacy.ru' : 'privacy')} target="_blank" rel="noopener noreferrer">{t('Privacy')}</a>
         </section>
         <section>
           <Sparkles size={20} />
@@ -69,9 +69,9 @@ export function AboutPage({
           <p>{t('Step-by-step guides for adding, importing, backing up and sharing your collection.')}</p>
           <div className="about-links">
             {ordered.map((guide) => (
-              <a key={guide.href} className="outline-btn" href={guide.href} target="_blank" rel="noreferrer">{guide.label}</a>
+              <a key={guide.href} className="outline-btn" href={guide.href} target="_blank" rel="noopener noreferrer">{guide.label}</a>
             ))}
-            <a className="outline-btn" href={doc('index')} target="_blank" rel="noreferrer">{t('All documentation')}</a>
+            <a className="outline-btn" href={doc('index')} target="_blank" rel="noopener noreferrer">{t('All documentation')}</a>
           </div>
         </section>
         <section>
@@ -79,18 +79,18 @@ export function AboutPage({
           <h2>{t('Good to know')}</h2>
           <p>{t('No cloud sync, covers need a network, and the barcode scanner depends on your browser. Workarounds are listed on one page.')}</p>
           <div className="about-links">
-            <a className="outline-btn" href={doc('known-issues')} target="_blank" rel="noreferrer">{t('Known issues')}</a>
-            <a className="outline-btn" href={doc(ru ? 'faq.ru' : 'faq')} target="_blank" rel="noreferrer">{t('Questions people ask')}</a>
+            <a className="outline-btn" href={doc('known-issues')} target="_blank" rel="noopener noreferrer">{t('Known issues')}</a>
+            <a className="outline-btn" href={doc(ru ? 'faq.ru' : 'faq')} target="_blank" rel="noopener noreferrer">{t('Questions people ask')}</a>
           </div>
         </section>
       </div>
 
       <p className="about-foot">
         Memento {version}{built ? ` · ${t('built')} ${built}` : ''} · {t('built with React, TypeScript and three.js — no tracking, no telemetry.')}{' '}
-        <a href={`${import.meta.env.BASE_URL}licenses.txt`} target="_blank" rel="noreferrer">{t('Third-party licenses')}</a>
+        <a href={`${import.meta.env.BASE_URL}licenses.txt`} target="_blank" rel="noopener noreferrer">{t('Third-party licenses')}</a>
       </p>
       <p className="about-foot">
-        <a href={doc('changelog')} target="_blank" rel="noreferrer">{t('Changelog')}</a> · {t(' versions are documented in the repository.')}
+        <a href={doc('changelog')} target="_blank" rel="noopener noreferrer">{t('Changelog')}</a> · {t(' versions are documented in the repository.')}
       </p>
     </div>
   )
