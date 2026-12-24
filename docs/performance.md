@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | LCP | < 4000 ms in the CI guard (target 2500 ms) | `e2e/performance.spec.ts` |
 | CLS | < 0.1 | `e2e/performance.spec.ts` |
-| Long task | < 1000 ms in the CI guard (0 ms observed solo) | `e2e/performance.spec.ts` |
+| Long task | < 1000 ms on a hardware GPU; < 15000 ms when WebGL runs in software (CI) | `e2e/performance.spec.ts` |
 | Shell JS | ≤ 170 KiB gzip | `scripts/bundle-budget.mjs` |
 | three / postprocessing / room chunks | ≤ 320 KiB gzip each | `scripts/bundle-budget.mjs` |
 | CSS | ≤ 30 KiB gzip | `scripts/bundle-budget.mjs` |
