@@ -1162,6 +1162,7 @@ describe('notes, tags and runs', () => {
   it('gathers the runs you are collecting on the collections page', async () => {
     const { user } = setup()
     await go(user, 'Smart lists')
+    await waitFor(() => expect(document.querySelector('.series-board')).toBeInTheDocument())
     const board = document.querySelector('.series-board') as HTMLElement
     expect(within(board).getByText('Series you are collecting')).toBeInTheDocument()
     expect(within(board).getByText('Berserk')).toBeInTheDocument()
@@ -1627,6 +1628,7 @@ describe('the timeline', () => {
   it('counts what each year held and how fast the pages went', async () => {
     const { user } = setup()
     await go(user, 'Timeline')
+    await waitFor(() => expect(document.querySelector('.timeline-summary')).toBeInTheDocument())
     const summary = document.querySelector('.timeline-summary') as HTMLElement
     expect(summary).toHaveTextContent('FINISHED PASSES, ALL TIME')
     expect(summary).toHaveTextContent('PAGES A DAY, ON AVERAGE')
@@ -1657,6 +1659,7 @@ describe('every note in one place', () => {
   it('filters the notes by what kind of thing they came from', async () => {
     const { user } = setup()
     await go(user, 'Notes')
+    await screen.findByRole('textbox', { name: 'Search your notes' })
     await user.click(screen.getByRole('button', { name: 'Films & TV' }))
     const rows = Array.from(document.querySelectorAll('.note-row'))
     const screenNotes = initialItems
