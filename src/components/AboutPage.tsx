@@ -49,7 +49,7 @@ export function AboutPage({
         <section>
           <Lock size={20} />
           <h2>{t('Where the data is')}</h2>
-          <p>{t('In this browser only. There is no account, no cloud and no sync. Export a JSON file now and then — it is the only real backup, and it can be imported on another device.')}</p>
+          <p>{t('In this browser only. There is no account, no cloud and no sync. Your own books, comics, films and music stay in this browser and are never uploaded; JSON exports carry their names, not the files. Export a JSON file now and then — it is the only real backup, and it can be imported on another device.')}</p>
           <a className="outline-btn" href={doc(ru ? 'privacy.ru' : 'privacy')} target="_blank" rel="noopener noreferrer">{t('Privacy')}</a>
         </section>
         <section>

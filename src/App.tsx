@@ -88,6 +88,8 @@ import { readChallenges, saveChallenges, clearChallenges, type Challenge } from 
 import { readRoomPresets, saveRoomPresets, makeRoomPreset, upsertPreset, clearRoomPresets, type RoomPreset } from './lib/roomPresets'
 import { readA11y, saveA11y, applyA11y, type A11y } from './lib/a11y'
 import { readHandedFile } from './lib/fileHandling'
+import { viewerActionLabel, viewerModeFor } from './lib/media'
+import { cleanupOrphanMedia, clearMediaBlobs } from './lib/mediaStore'
 import { spin, rouletteOptions } from './lib/roulette'
 import { readHistory, pushHistory, saveHistory } from './lib/searchHistory'
 import type { Command as PaletteCommand } from './lib/commands'
@@ -105,12 +107,13 @@ const SeriesBoard = lazy(() => import('./components/SeriesBoard').then(m => ({ d
 const RoomPanel = lazy(() => import('./components/RoomPanel').then(m => ({ default: m.RoomPanel })))
 const SettingsPage = lazy(() => import('./components/SettingsPage').then(m => ({ default: m.SettingsPage })))
 const ItemSheet = lazy(() => import('./components/ItemSheet').then(m => ({ default: m.ItemSheet })))
+const MediaViewer = lazy(() => import('./components/MediaViewer').then(m => ({ default: m.MediaViewer })))
 import {
   ArrowDownUp, ArrowRight, BookOpen, Check, ChevronRight, CircleHelp,
   Home, Library, MoreHorizontal, Plus, Settings,
   SlidersHorizontal, Sparkles, Star, TrendingUp, X, Pencil, Trash2, LayoutGrid, PanelLeftClose, Compass,
   PanelLeftOpen, Layers3, BookMarked, Armchair, Sun, Moon, RotateCcw, Camera, EyeOff, Eye, Timer,
-  CalendarDays, Quote, AlertTriangle, Keyboard, Square, CheckSquare, ListFilter, Command, List
+  CalendarDays, Quote, AlertTriangle, Keyboard, Square, CheckSquare, ListFilter, Command, List, Play
 } from 'lucide-react'
 
 
@@ -201,6 +204,8 @@ function AppInner() {
  /* the open card reads from the library itself, so a note or a tag shows up the moment it is saved */
  const [selectedId,setSelectedId]=useState<string|null>(null)
  const selected=useMemo(()=>items.find(i=>i.id===selectedId)??null,[items,selectedId])
+ const [viewerId,setViewerId]=useState<string|null>(null)
+ const viewerItem=useMemo(()=>items.find(i=>i.id===viewerId)??null,[items,viewerId])
  const setSelected=(next:Item|null)=>setSelectedId(next?next.id:null)
  /* the hash is the address: the screen, the search and the kind all live in it */
  const [route,setRoute]=useState(()=>parseHash(typeof window!=='undefined'?window.location.hash:''))
@@ -255,6 +260,12 @@ function AppInner() {
  const [noticeHidden,setNoticeHidden]=useState(false)
  const [tagDraft,setTagDraft]=useState('')
  const [trash,setTrash]=useState<TrashEntry[]>(()=>pruneTrash(readTrash()))
+ /* local media blobs whose object or trash entry is gone are cleaned up on the next open */
+ useEffect(()=>{
+   const valid=new Set([...items,...trash.flatMap(entry=>entry.items)].flatMap(item=>(item.media??[]).map(media=>media.id)))
+   void cleanupOrphanMedia(valid)
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[])
  const [views,setViews]=useState(()=>readViews())
  const [viewName,setViewName]=useState('')
  const [snapshotAt,setSnapshotAt]=useState(()=>readSnapshot()?.at??'')
@@ -523,6 +534,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    clearWishlist();clearProfiles();clearFocusLog();clearChallenges();clearRoomPresets()
    clearSnapshots()
    clearAllCaches()
+   void clearMediaBlobs()
    /* service worker caches outlive localStorage — delete them too, don't wait for the next build */
    try{void caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('memento-')).map(key=>caches.delete(key)))).catch(()=>{})}catch{/* Cache API unavailable */}
    skipWrite.current=true
@@ -530,7 +542,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    setOnboarding(true)
    setItems([]);setShelves([]);setRoomConfig(DEFAULT_ROOM);setTheme('light');setGoal(readGoal());setBackup(false)
    setLang('en');setScale(100);setTrash([]);setViews([]);setSnapshotAt('');setSnapshots([]);setWishlist([]);setProfiles([]);setFocusLog([]);setChallenges([]);setRoomLooks([]);setA11y({contrast:false,readable:false});setHistory([])
-   setModal(null);setSelected(null);setActiveShelf('')
+   setModal(null);setSelected(null);setViewerId(null);setActiveShelf('')
    notify(t('Local data cleared — this browser is empty again'))
  }
  const askClearLocal=()=>{
@@ -695,7 +707,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    setShelves(prev=>prev.map(s=>({...s,ids:s.ids.filter(x=>x!==id)})))
    const next=pushTrash(trash,[item],before,item.title)
    setTrash(next);saveTrash(next)
-   setSelected(null)
+   setSelected(null);setViewerId(null)
    notify(t('Removed from your archive'),{label:t('Undo'),run:()=>{setItems(prev=>prev.some(i=>i.id===id)?prev:[item,...prev]);setShelves(before);setTrash(trash);saveTrash(trash)}})
  }
  const openNewShelf=()=>{setShelfEdit(null);setNewShelfName('');setShelfDesc('');setModal('shelf')}
@@ -1006,7 +1018,8 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
      const page=pageFromProgress(patch.progress,counted.total)
      patchItem({...patch,pages:openItem.pages.replace(/\d+/,String(page))})
    } else patchItem(patch)
- }}/>}<Readings item={openItem} onChange={next=>setItems(prev=>prev.map(entry=>entry.id===next.id?next:entry))} notify={notify}/><NotesPanel notes={openItem.notes} onChange={next=>patchItem({notes:next})} items={items} onOpen={item=>setSelectedId(item.id)}/><DetailFacts item={openItem} shelf={shelfOf(openItem.id)?.name}/>{statusLog(openItem).length>0&&<div className="status-history"><span className="eyebrow">{t('STATUS HISTORY')}</span>{statusLog(openItem).slice(-5).reverse().map((entry,idx)=><div key={`${entry.at}-${idx}`}><b>{t(entry.status)}</b><span>{new Date(entry.at).toLocaleDateString()}</span></div>)}</div>}<div className="quick-actions"><button className="outline-btn" onClick={()=>toggleWishItem(openItem)}>{wishlist.some(w=>w.id===openItem.id)?t('In the wishlist'):t('Add to wishlist')}</button><button className="outline-btn" onClick={()=>bumpProgress(openItem,10)}>{t('+10 pages')}</button><button className="outline-btn" onClick={()=>bumpProgress(openItem,100-(openItem.progress??0))}>{t('Mark finished')}</button></div><div className="detail-actions"><button className="outline-btn find-btn" onClick={()=>findOnShelf(openItem)}><Armchair size={14}/> {t('Find on the shelf')}</button><button className="outline-btn" onClick={()=>showOnShelf(openItem)}><Library size={14}/> {shelfOf(openItem.id)?t('Show on My Shelves'):`${t('Add to')} ${shelves[0]?.name??t('a shelf')}`}</button><button className="outline-btn" onClick={()=>startEdit(openItem)}><Pencil size={14}/> {t('Edit details')}</button><button className="danger-btn" onClick={()=>removeItem(openItem.id)}><Trash2 size={14}/> {t('Remove')}</button></div></div></div></div>}
+ }}/>}<Readings item={openItem} onChange={next=>setItems(prev=>prev.map(entry=>entry.id===next.id?next:entry))} notify={notify}/><NotesPanel notes={openItem.notes} onChange={next=>patchItem({notes:next})} items={items} onOpen={item=>setSelectedId(item.id)}/><DetailFacts item={openItem} shelf={shelfOf(openItem.id)?.name}/>{statusLog(openItem).length>0&&<div className="status-history"><span className="eyebrow">{t('STATUS HISTORY')}</span>{statusLog(openItem).slice(-5).reverse().map((entry,idx)=><div key={`${entry.at}-${idx}`}><b>{t(entry.status)}</b><span>{new Date(entry.at).toLocaleDateString()}</span></div>)}</div>}<div className="quick-actions"><button className="outline-btn" onClick={()=>toggleWishItem(openItem)}>{wishlist.some(w=>w.id===openItem.id)?t('In the wishlist'):t('Add to wishlist')}</button><button className="outline-btn" onClick={()=>bumpProgress(openItem,10)}>{t('+10 pages')}</button><button className="outline-btn" onClick={()=>bumpProgress(openItem,100-(openItem.progress??0))}>{t('Mark finished')}</button></div><div className="detail-actions">{openItem.media?.length?<button className="add-btn media-open-btn" onClick={()=>setViewerId(openItem.id)}><Play size={14}/> {t(viewerActionLabel(viewerModeFor(openItem.media)))}</button>:null}<button className="outline-btn find-btn" onClick={()=>findOnShelf(openItem)}><Armchair size={14}/> {t('Find on the shelf')}</button><button className="outline-btn" onClick={()=>showOnShelf(openItem)}><Library size={14}/> {shelfOf(openItem.id)?t('Show on My Shelves'):`${t('Add to')} ${shelves[0]?.name??t('a shelf')}`}</button><button className="outline-btn" onClick={()=>startEdit(openItem)}><Pencil size={14}/> {t('Edit details')}</button><button className="danger-btn" onClick={()=>removeItem(openItem.id)}><Trash2 size={14}/> {t('Remove')}</button></div></div></div></div>}
+  {viewerItem&&<Suspense fallback={null}><MediaViewer item={viewerItem} onClose={()=>setViewerId(null)} onProgress={percent=>{setItems(prev=>prev.map(i=>i.id===viewerItem.id?{...i,progress:Math.max(0,Math.min(100,Math.round(percent)))}:i))}}/></Suspense>}
   {sheet==='shelf'||sheet==='fill'?<SheetModal sheet={sheet} leaving={modalView.leaving} formRef={formRef} onClose={()=>setModal(null)} shelfEdit={shelfEdit} shelfName={newShelfName} onShelfName={setNewShelfName} shelfDesc={shelfDesc} onShelfDesc={setShelfDesc} onSaveShelf={saveShelf} pickQuery={pickQuery} onPickQuery={setPickQuery} currentShelf={currentShelf} pickMatches={pickMatches} onToggleOnShelf={toggleOnShelf} items={items}/>:sheet?<Suspense fallback={null}><ItemSheet key={`${sheet}-${sheetInitial.id??'new'}`} sheet={sheet} initial={sheetInitial} leaving={modalView.leaving} formRef={formRef} onClose={()=>setModal(null)} items={items} scanSupported={scanSupported} onSave={saveItem} onOpenDupe={item=>{setModal(null);setSelected(item)}} notify={(text,tone)=>notify(text,undefined,tone??'info')}/></Suspense>:null}
   {!online&&<div className="offline-pill" role="status">{t('Offline — covers come from the cache, the archive works as usual')}</div>}
   {showDiagnostics&&<div className="modal-backdrop" onClick={()=>setShowDiagnostics(false)}><div role="dialog" aria-modal="true" aria-label={t('Diagnostics')} className="form-modal diagnostics-modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>{t('Diagnostics')}</h2><button className="close-btn" aria-label={t('Close')} onClick={()=>setShowDiagnostics(false)}><X size={20}/></button></div><pre>{JSON.stringify(diagnosticsPayload(true),null,2)}</pre><button className="outline-btn" onClick={copyDiagnostics}>{t('Copy diagnostics')}</button></div></div>}

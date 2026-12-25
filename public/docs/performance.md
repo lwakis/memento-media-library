@@ -22,8 +22,9 @@ Run locally with `npm run budget` after `npm run build`.
 | CLS | 0.00057 |
 | INP events > 50 ms | 0 |
 | 400 kbit/s + 150 ms RTT | LCP 844 ms, load 1538 ms |
-| Entry / room / CSS | 319 / 109 / 125 kB raw (101 / 30 / 26 kB gzip) |
+| Entry / room / CSS | 329 / 109 / 134 kB raw (105 / 30 / 27 kB gzip) |
 | Lazy shell panels | RoomPanel 5.4 + 3.0 CSS, SettingsPage 5.8 + 0.5 CSS, ItemSheet 1.3 kB gzip |
+| Media viewer | 15.8 kB raw / 5.3 kB gzip lazy chunk, loaded only when an object with an attached source is opened |
 | Post-processing chunk | 19.9 kB gzip; requested only when the room is not lite |
 | three chunk | 191.1 KiB gzip; three.js core plus R3F/drei, whose namespace imports prevent further tree-shaking |
 | Room chunk on `/#/library` | Not requested |
@@ -39,6 +40,7 @@ Run locally with `npm run budget` after `npm run build`.
 | External covers | Stale-while-revalidate, 7-day stamp, 200-entry cap |
 | Self-hosted fonts | Cached with the shell (cache-first) |
 | Lookup JSON | `localStorage` with `VITE_CACHE_TTL_DAYS` (default 7) |
+| Local media files | IndexedDB `memento-media`; never cached by the service worker |
 
 `BUILD_ID` is injected into the service worker at build time; the worker deletes caches from
 previous builds on activation and the app shows an **Update** banner when a new worker takes over.
@@ -52,7 +54,7 @@ title. Manga asks AniList first and tops up with Open Library and Google Books
 only when it returns fewer than three covers. A single retry happens only when the server answers
 429 with `Retry-After` (capped at 2 s). Every call gets a local `requestId` for diagnostics; no
 custom header is sent cross-origin. `latencyStats()` keeps p50/p95 in memory and the Settings →
-Diagnostics panel can copy them.
+Diagnostics panel can copy them. User-supplied media URLs are requested only when the visitor opens the reader or player; Memento never downloads media on its own.
 
 ## Weak devices and slow links
 
@@ -68,4 +70,5 @@ Diagnostics panel can copy them.
 - Search builds a lower-case index once per archive change; typing reuses it instead of
   re-normalising every object.
 - Room controls, Settings and the add/edit form load as separate chunks on first use, together
-  with their own CSS.
+  with their own CSS. The reader/player (`MediaViewer`) is its own lazy chunk; EPUB and CBZ
+  parsing use the browser's `DecompressionStream` instead of a bundled archive library.

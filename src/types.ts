@@ -1,5 +1,19 @@
 export type Kind = 'Book' | 'Manga' | 'Movie' | 'TV Series' | 'Game' | 'Music Album' | 'Anime' | 'Comic'
 
+export type MediaRole = 'epub' | 'pdf' | 'comic' | 'text' | 'image' | 'audio' | 'video' | 'link' | 'other'
+
+/** one file or direct link the visitor attached to an object; local blobs live in IndexedDB */
+export type MediaAttachment = {
+  id: string
+  name: string
+  mime: string
+  size: number
+  role: MediaRole
+  storage: 'local' | 'url'
+  url?: string
+  addedAt: string
+}
+
 /** one pass through an object — a first read, or the third time you came back to it */
 export type Reading = {
   id: string
@@ -69,6 +83,8 @@ export type Item = {
   price?: string
   /** fields a collector invents for themselves: condition, edition, signature… */
   customFields?: { label: string; value: string }[]
+  /** the visitor's own copy: local files or direct links, never fetched automatically */
+  media?: MediaAttachment[]
 }
 
 export type Shelf = { id: string; name: string; subtitle: string; ids: string[]; tone: string }

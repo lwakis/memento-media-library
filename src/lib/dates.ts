@@ -1,5 +1,6 @@
 import type { Item, Kind, Reading } from '../types'
 import { compareText } from './text'
+import { normalizeMedia } from './media'
 
 /**
  * The archive used to keep its dates as a short label — "Nov 28" — which is fine to read
@@ -327,6 +328,7 @@ export function normalizeItem(item: Item): Item {
     reads: reads.length ? reads : undefined,
     started: last?.started,
     finished: last?.finished,
+    media: normalizeMedia(item.media),
   }
 }
 

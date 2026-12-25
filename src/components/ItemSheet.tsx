@@ -116,6 +116,7 @@ export function ItemSheet({
       loanedTo: draft.loanedTo?.trim() || undefined,
       price: draft.price?.trim() || undefined,
       customFields: draft.customFields?.length ? draft.customFields : undefined,
+      media: draft.media?.length ? draft.media : undefined,
     }
     /* the form keeps one pair of dates — it writes them into the latest reading */
     const entry = withDates(base, draft.started, draft.finished)
@@ -138,6 +139,7 @@ export function ItemSheet({
       onPasteError={() => notify(t('Clipboard is not available here'), 'error')}
       onOpenDupe={onOpenDupe}
       onSaveDraft={saveDraft}
+      onNotify={notify}
     />
   )
 }

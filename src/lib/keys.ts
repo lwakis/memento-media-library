@@ -31,6 +31,7 @@ export const KEYS = {
   roomPresets: 'memento-room-presets',
   a11y: 'memento-a11y',
   searchHistory: 'memento-search-history',
+  reader: 'memento-reader',
   snapshot: 'memento-snapshot',
 } as const
 
@@ -60,4 +61,5 @@ export const DATA_KEYS: string[] = [
   KEYS.roomPresets,
   KEYS.a11y,
   KEYS.searchHistory,
+  KEYS.reader,
 ]

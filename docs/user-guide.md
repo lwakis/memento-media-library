@@ -1,6 +1,6 @@
 # Memento user guide
 
-Eight short tasks. Memento runs entirely in one browser; there is no account and no automatic cloud backup.
+Nine short tasks. Memento runs entirely in one browser; there is no account and no automatic cloud backup.
 
 ## 1. Add your first object
 
@@ -35,6 +35,24 @@ If you changed something by mistake inside the same browser, use **Recently remo
 ## 8. Make it yours
 
 **Settings** holds the light/dark theme, language (English/Russian), text size (90–120%), edition fields, custom fields and the reading goal. The sidebar collapses; on a phone, use the bottom bar and the **More** sheet. `?` lists all keyboard shortcuts, `Esc` closes a dialog, and arrow keys walk the library grid. The 3D room keeps its own atmosphere controls behind **Atmosphere mode**. **Interface language** switches the shell between English and Russian; your own titles and notes stay untouched.
+
+
+## 9. Read, watch and listen to your own files
+
+Memento never downloads books, comics, films or music on its own. If you already have a file you are allowed to use, attach it to an object and open it inside the app.
+
+In the add/edit form, find **Your copy**. Use **Add files** to pick one or more local files, or paste a direct link and press **Add URL**. Supported local formats: EPUB, PDF, TXT/Markdown, CBZ/ZIP image archives, images, audio and video. For a link, choose **Auto** or pick the type yourself. Local files stay in this browser's IndexedDB and are never uploaded; JSON exports carry their names and links, not the files. A direct link is requested only when you open the object.
+
+Open the object card and press **Read**, **Watch**, **Listen** or **Open**. The reader and player fill the screen and work on a phone:
+
+- **EPUB** — chapter by chapter, with text size and paper/sepia/dark themes.
+- **PDF** — the browser's own viewer, plus a link to open it in a new tab.
+- **Comics and manga** — CBZ/ZIP archives or a set of image files, with page buttons, arrow keys, swipe gestures and fit width/page.
+- **Text** — plain TXT/Markdown with the same text size and themes.
+- **Audio and video** — a playlist for albums and series, with previous/next and automatic advance.
+- **Links and other files** — open the link or download the local file.
+
+CBR/RAR archives and DRM-protected EPUB/PDF files are not opened; convert them to CBZ or an unprotected file first. Removing an object keeps its files in **Recently removed** until you empty the tray; **Clear local data** removes every stored file.
 
 ## Where to get help
 

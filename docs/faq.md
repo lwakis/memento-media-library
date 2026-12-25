@@ -2,11 +2,11 @@
 
 ## Where is my data?
 
-In this browser, in its `localStorage`. There is no account, no server and no cloud copy. See [Privacy](privacy.md) for the exact list of keys and network requests.
+In this browser, in its `localStorage`; your own attached media files live in the browser's IndexedDB. There is no account, no server and no cloud copy. See [Privacy](privacy.md) for the exact list of keys and network requests.
 
 ## How do I back it up?
 
-**Settings → Between devices → Export JSON.** Keep the dated file outside the browser. Importing it on another device restores objects, shelves, notes and the room. CSV export is for sharing lists with other apps; it does not carry the room or every field.
+**Settings → Between devices → Export JSON.** Keep the dated file outside the browser. Importing it on another device restores objects, shelves, notes and the room. CSV export is for sharing lists with other apps; it does not carry the room or every field. JSON exports carry the names and links of your attached media, not the local files themselves.
 
 ## I cleared my browser data. Can I get it back?
 
@@ -19,6 +19,10 @@ A new browser starts with a sample archive so the room is not empty. The welcome
 ## Why are covers missing offline?
 
 Covers come from public catalogs and image sources when the network is available. Already viewed covers are cached. Offline, Memento draws a generated spine; you can also paste a cover URL into the object form. Titles, notes and tags never leave the browser.
+
+## Can I read, watch or listen inside Memento?
+
+Yes — for files you attach yourself. Open an object, edit it, and use **Your copy** to add local files or a direct link. The object card then offers **Read**, **Watch**, **Listen** or **Open** and opens a full-screen reader or player. Memento never downloads media on its own; local files stay in this browser and are not included in JSON exports. See the [user guide](user-guide.md#9-read-watch-and-listen-to-your-own-files).
 
 ## Does it scan barcodes?
 

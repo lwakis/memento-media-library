@@ -2,7 +2,7 @@
 
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
 [![Node.js >= 20.19](https://img.shields.io/badge/node-%3E%3D20.19-339933.svg)](package.json)
-[![Tests: 911 passing](https://img.shields.io/badge/tests-911%20passing-brightgreen.svg)](#test)
+[![Tests: 970 passing](https://img.shields.io/badge/tests-970%20passing-brightgreen.svg)](#test)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 A React + TypeScript web app for a personal media archive, built around a full 3D room with a real bookcase. The library holds more than a hundred and sixty real books, films, games and records, each with its own cover artwork, its own labels, and — for the ones that earned it — the lines you kept from them.
@@ -12,7 +12,7 @@ A React + TypeScript web app for a personal media archive, built around a full 3
 - **React 18 + TypeScript**, built with **Vite 7**
 - **three.js** with `@react-three/fiber`, `@react-three/drei` and `postprocessing` for the 3D room
 - **Vitest 5 + Testing Library** for unit tests, **Playwright** for real-browser scenarios
-- **No backend**: `localStorage` + Cache Storage, deployable as a static site
+- **No backend**: `localStorage` + IndexedDB + Cache Storage, deployable as a static site
 
 ## Run locally
 
@@ -45,7 +45,7 @@ npm run preview
 | `npm run dev` | Vite dev server |
 | `npm run build` | Type-check and build `dist/` |
 | `npm run preview` | Serve the production build locally |
-| `npm test` | Unit tests (911) |
+| `npm test` | Unit tests (970) |
 | `npm run test:coverage` | Unit tests with V8 coverage gates |
 | `npm run test:e2e` | Playwright scenarios (reuses a cached Chromium when available) |
 | `npm run check` | Build + coverage gates |
@@ -57,11 +57,11 @@ npm run preview
 ## Test
 
 ```bash
-npm test           # 911 tests, about 2 minutes (the scene renders every preset and finish)
+npm test           # 970 tests, about 2 minutes (the scene renders every preset and finish)
 npm run test:coverage
 ```
 
-Fifty-six suites run in jsdom through Vitest and Testing Library:
+Sixty-five suites run in jsdom through Vitest and Testing Library:
 
 | Suite | What it holds down |
 | --- | --- |
@@ -107,7 +107,7 @@ Fifty-six suites run in jsdom through Vitest and Testing Library:
 | `audit-pass4-app.test.tsx` | onboarding, build identity and every documented export button in the running app |
 | `e2e/*.spec.ts` | real-browser smoke, deep links, Russian locale, corrupt storage, offline cache, import and onboarding |
 
-Coverage is measured with V8 and gated in `vite.config.ts` at 95% statements, 95% lines, 90% branches and 90% functions, with tighter floors for `src/lib` (100% functions), `src/components` (100% functions, 85% branches) and `src/data` (100% on every count). The current run reports **96.33% statements, 91.19% branches, 96.01% functions and 98.81% lines**. The only part not exercised is mounting a real `<Canvas>` — the local headless environment has no GPU, so the scene graph is rendered headlessly and the WebGL fallback is tested instead. Playwright smoke tests in `e2e/` exercise the real browser bundle. The headless renderer's WebGL stub returns nothing from `createFramebuffer`, which three then uses as a `WeakMap` key; `scene.test.tsx` hands it a fresh object per call, so the shadows' offscreen pass runs instead of throwing inside `useFrame`.
+Coverage is measured with V8 and gated in `vite.config.ts` at 95% statements, 95% lines, 90% branches and 90% functions, with tighter floors for `src/lib` (100% functions), `src/components` (100% functions, 85% branches) and `src/data` (100% on every count). The current run reports **96.47% statements, 91.26% branches, 96.17% functions and 98.9% lines**. The only part not exercised is mounting a real `<Canvas>` — the local headless environment has no GPU, so the scene graph is rendered headlessly and the WebGL fallback is tested instead. Playwright smoke tests in `e2e/` exercise the real browser bundle. The headless renderer's WebGL stub returns nothing from `createFramebuffer`, which three then uses as a `WeakMap` key; `scene.test.tsx` hands it a fresh object per call, so the shadows' offscreen pass runs instead of throwing inside `useFrame`.
 
 ## The second audit, closed
 
@@ -133,7 +133,7 @@ The third audit (items 761–779) is closed in [docs/audits/audit-761-779.md](do
 - **README** no longer contradicts itself; numbers are generated from the current build and every claim has a source.
 - **Contributor and user docs** are separated: [CONTRIBUTING.md](CONTRIBUTING.md), [docs/user-guide.md](docs/user-guide.md), [docs/user-guide.ru.md](docs/user-guide.ru.md), [KNOWN_ISSUES.md](KNOWN_ISSUES.md) and [CHANGELOG.md](CHANGELOG.md).
 - **Architecture, data model, API, environments, configuration, deployment, release and test data** have their own pages in `docs/`; ten ADRs and nine runbooks record the reasoning and the operational steps.
-- **CI** runs build, 56 suites, coverage gates, docs consistency, production audit and 40 Playwright scenarios on every push. The release workflow stamps the build, packages a versioned archive with a checksum and keeps the previous artifact.
+- **CI** runs build, 65 suites, coverage gates, docs consistency, production audit and 40 Playwright scenarios on every push. The release workflow stamps the build, packages a versioned archive with a checksum and keeps the previous artifact.
 - **Configuration** is centralised in `src/config.ts` with defaults and `VITE_*` overrides; no address or limit is hard-coded in a feature module.
 - **Recovery** now has a confirmed snapshot restore, a first-run guide and a service worker that precaches hashed assets, stamps its cache with the build ID and announces updates in the UI.
 
@@ -410,9 +410,15 @@ What followed was the rest of the list, without moving the room off the first sc
 
 ## Delivery
 
-The first screen is quick to arrive: three.js and the room live in a separate chunk that is fetched only when the room opens. Configuration is centralised in `src/config.ts`; every address and limit can be overridden with `VITE_*`. The entry bundle is **319.41 kB (101.39 kB gzip)**; the room chunks total **937.72 kB (245.61 kB gzip)** — `Room3D` 109.14 kB (30.03 kB gzip), `three` 743.41 kB (195.72 kB gzip) and `postprocessing` 85.17 kB (19.86 kB gzip) — and are cached afterwards. The room's data vocabulary lives in `src/room/config.ts`, so the shell — navigation, shelves, settings — never loads three.js. While the room chunk is in flight a shelf-shaped shimmer holds its place; if the chunk fails, an error boundary keeps the archive usable and offers a retry.
+The first screen is quick to arrive: three.js and the room live in a separate chunk that is fetched only when the room opens. Configuration is centralised in `src/config.ts`; every address and limit can be overridden with `VITE_*`. The entry bundle is **329.07 kB (104.55 kB gzip)**; the room chunks total **937.72 kB (245.60 kB gzip)** — `Room3D` 109.14 kB (30.03 kB gzip), `three` 743.41 kB (195.72 kB gzip) and `postprocessing` 85.17 kB (19.85 kB gzip) — and are cached afterwards. The room's data vocabulary lives in `src/room/config.ts`, so the shell — navigation, shelves, settings — never loads three.js. While the room chunk is in flight a shelf-shaped shimmer holds its place; if the chunk fails, an error boundary keeps the archive usable and offers a retry.
 
 On phones the room keeps the cabinet centred, the search field stays a real input, the tag filters and the poster wall scroll horizontally instead of wrapping into walls of chips, and the room area uses `100dvh` so the bottom chips stay reachable. A browser without WebGL gets a readable fallback in the room area and the flat shelves on the Home page.
+
+## Your own copy
+
+Memento never downloads books, comics, films or music on its own. In the add/edit form, **Your copy** attaches local files or a direct link to an object: EPUB, PDF, TXT/Markdown, CBZ/ZIP image archives, images, audio and video. Local files stay in this browser's IndexedDB (`memento-media`), are never uploaded and are not included in JSON exports; a direct link is requested only when you open the object.
+
+Open the card and press **Read**, **Watch**, **Listen** or **Open**. The lazy full-screen reader/player works on a phone: EPUB chapters with text size and paper/sepia/dark themes, the browser's PDF viewer, CBZ/image comics with page buttons, arrow keys, swipe and fit modes, a plain text reader, audio/video playlists with previous/next and auto-advance, and a link/download fallback. CBR/RAR and DRM-protected files are not opened; convert them to CBZ or an unprotected file first.
 
 ## Other screens
 
@@ -425,7 +431,7 @@ On phones the room keeps the cabinet centred, the search field stays a real inpu
 - Timeline — every start and finish, grouped by year and month, with yearly totals and average speed
 - Notes — every kept line in one place, searchable, filterable by kind, opening the object it came from
 - Books & Manga, Movies & TV, Games, Music, Favorites, Settings
-- Detail panel with rating, page-linked progress, readings, notes, add/edit/remove flows, search, status and label filters, and eight ways to sort
+- Detail panel with rating, page-linked progress, readings, notes, add/edit/remove flows, search, status and label filters, eight ways to sort, and a full-screen reader/player for your own attached files
 - **Export / import the whole archive** — a single JSON with objects, shelves and the room, plus a one-click restore of the sample collection
 - Local persistence through `localStorage`
 
@@ -502,7 +508,7 @@ The repository keeps four Playwright visual baselines in `e2e/visual.spec.ts-sna
 - `src/config.ts` — typed `VITE_*` configuration with defaults; see `.env.example` and `docs/configuration.md`
 - `src/lib/` — focus trap, incremental list, notes, tags, series, the CSV importers, the undo stack, trash, saved views, auto backup, validation, the photo compositor, the WebGL probe, update bridge, the comfort decision and the small action sounds
 - `src/components/` — About, onboarding, update banner, error boundaries, search, shortcuts, goal card, phone bar and the room surfaces
-- `src/__tests__/` — fifty-six suites: data, room logic, layout, hooks, shelf, scene, render cost, library, import, dates, archive parts, app, boundary, ambience, the room shell, comfort, time, small sounds, the photo, the WebGL probe, the presence hook and the cache both lookups share
+- `src/__tests__/` — sixty-five suites: data, room logic, layout, hooks, shelf, scene, render cost, library, import, dates, archive parts, app, boundary, ambience, the room shell, comfort, time, small sounds, the photo, the WebGL probe, the presence hook and the cache both lookups share
 - `src/test/` — setup, IntersectionObserver mock and the canvas stand-in
 
 ## Performance and compatibility

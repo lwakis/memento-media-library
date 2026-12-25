@@ -22,6 +22,8 @@ Memento has no backend API of its own. It calls public, keyless services for met
 
 All JSON requests go through `fetchJson()` in `src/lib/http.ts`, which aborts after `VITE_REQUEST_TIMEOUT` ms and resolves to `null` on a non-ok response, malformed body or network error. No API keys are required and no credentials are sent.
 
+Media files are not in this table: Memento has no media catalog and never downloads books, comics, films or music on its own. A direct media URL the visitor attaches is requested by the browser only when they open that object in the reader or player; local files stay in IndexedDB.
+
 ### External service inventory
 
 | Field | Value |
@@ -48,6 +50,18 @@ All JSON requests go through `fetchJson()` in `src/lib/http.ts`, which aborts af
 | `resetStorageState()` | Clears the memory map and the health flag; used by tests and by "clear local data". |
 
 **Rule:** no other module may touch `localStorage` directly. The in-memory fallback is what keeps the app usable in private mode and the health flag is what drives the warning banner.
+
+## Local media API (`src/lib/mediaStore.ts`)
+
+| Function | Contract |
+| --- | --- |
+| `putMediaBlob(key, blob)` | Stores a local file in IndexedDB `memento-media`; falls back to memory when IndexedDB is unavailable. Returns `false` on refusal. |
+| `getMediaBlob(key)` | Returns the stored `Blob` or `null`. |
+| `deleteMediaBlob(key)` | Removes one blob from memory and IndexedDB. |
+| `clearMediaBlobs()` | Removes every local media blob. |
+| `listMediaKeys()` | Lists stored attachment ids. |
+| `deleteMediaForItems(ids)` | Removes a batch of attachment ids. |
+| `cleanupOrphanMedia(validIds)` | Deletes blobs whose attachment is no longer referenced by an item or trash entry. |
 
 ## Route API (`src/lib/route.ts`)
 

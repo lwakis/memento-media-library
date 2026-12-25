@@ -5,7 +5,8 @@ Memento is a static single-page application. There is no server process: the bro
 ## Context
 
 ```
-Visitor ── browser ── Memento SPA ──┬── localStorage (26 memento-* keys, listed in `src/lib/keys.ts`)
+Visitor ── browser ── Memento SPA ──┬── localStorage (27 memento-* keys, listed in `src/lib/keys.ts`)
+                                     ├── IndexedDB `memento-media` (the visitor's own files)
                                      ├── Open Library / Google Books / AniList / TVmaze / Wikipedia / CheapShark / iTunes (JSON)
                                      └── Open Library / Google Books / AniList / TVmaze / Wikipedia / CheapShark / iTunes / TMDB / Unsplash / Cover Art Archive (images)
 ```
@@ -25,8 +26,8 @@ Data never leaves the browser unless the visitor explicitly exports a file or th
 
 Two hard rules follow from this:
 
-1. **All storage goes through `src/lib/storage.ts`.** It provides an in-memory fallback and reports refused writes. A component that calls `localStorage` directly breaks both.
-2. **All network JSON goes through `src/lib/http.ts`.** It supplies the timeout and a polite `null` on failure. Addresses live in `src/config.ts`, so a mirror can be configured with `VITE_*`.
+1. **All archive storage goes through `src/lib/storage.ts`.** It provides an in-memory fallback and reports refused writes. A component that calls `localStorage` directly breaks both. Large media blobs go through `src/lib/mediaStore.ts` (IndexedDB with an in-memory fallback) instead of `localStorage`.
+2. **All network JSON goes through `src/lib/http.ts`.** It supplies the timeout and a polite `null` on failure. Addresses live in `src/config.ts`, so a mirror can be configured with `VITE_*`. User-supplied media URLs are opened only by the reader/player, never fetched automatically.
 
 ## Data flow
 
@@ -54,6 +55,7 @@ The hash address is a *view* of the state: `parseHash()` feeds the filter state 
 - `RoomBoundary` wraps `Room3D`; a failed lazy chunk leaves the flat archive usable and offers a retry.
 - `Room3D` is `memo`ised and receives rounded time (five minutes) so clock ticks do not rebuild the scene. Its textures, small decor and ambient pieces live in `src/room/` so the scene file stays readable.
 - The add/edit/shelf/fill forms are one `SheetModal` component; `App` owns the draft state and passes it down, so typing never reaches the memoised room.
+- `MediaViewer` is a lazy chunk: the shell only loads the reader/player when the visitor opens an object with an attached source. EPUB and CBZ parsing use a small built-in ZIP reader (`src/lib/zip.ts`) and the browser's `DecompressionStream`, so no archive library ships in the shell.
 - Motion uses CSS keyframes and `usePresence`; there is no animation library.
 
 ## Environments and delivery

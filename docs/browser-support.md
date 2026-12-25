@@ -31,3 +31,5 @@ modern CSS. `browserslist` in `package.json` expresses the same matrix.
 | `matchMedia` | try/catch | Light theme, no media queries in JS |
 | External fonts/images | normal CSS/img load | System font / generated book spine |
 | Service worker | secure context check | App still works online without offline cache |
+| IndexedDB | `typeof indexedDB` check | Local media falls back to an in-memory map for the current session |
+| `DecompressionStream` | `typeof DecompressionStream` check | Stored CBZ/EPUB entries still open; compressed archives show a plain error |

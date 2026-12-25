@@ -33,12 +33,19 @@ All persistent state is in `localStorage`, written through `src/lib/storage.ts`.
 | `memento-room-presets` | `RoomPreset[]` JSON | `App` | `roomPresets.ts` | Saved room looks (capped at 12). |
 | `memento-a11y` | `A11y` JSON | `App` | `a11y.ts` | High-contrast and easy-reading switches. |
 | `memento-search-history` | `string[]` JSON | `App` | `searchHistory.ts` | Recent searches (capped at 12). |
+| `memento-reader` | `ReaderSettings` JSON | `MediaViewer` | `reader.ts` | Reader theme (`paper`/`sepia`/`dark`), text size (80–160) and comic fit (`width`/`page`). |
 
 Cover and lookup responses are cached under `memento.covers.*`, `memento.works.*`, `memento.desc.*` and `memento.isbn.*` in `src/lib/jsonCache.ts`, with a seven-day TTL (`VITE_CACHE_TTL_DAYS`). All four prefixes are removed by Clear local data.
 
+## Local media (IndexedDB)
+
+Large files do not belong in `localStorage`. The visitor's own books, comics, films and music live in the IndexedDB database `memento-media` (object store `files`), keyed by attachment id. `src/lib/mediaStore.ts` owns the database, falls back to an in-memory map when IndexedDB is unavailable, and cleans up blobs whose attachment is no longer referenced by an item or a trash entry. Local blobs are never uploaded, never cached by the service worker and never included in JSON exports; exports carry only the `media` metadata (names, roles, sizes and direct URLs). **Clear local data** clears the whole store.
+
 ## Core types
 
-`Item` (`src/types.ts`): `id`, `title`, `kind`, `creator`, `year`, `cover`, `spine`, `status`, `rating`, `progress`, `detail`, `genre`, `date`, optional `pages`, `series`, `tags`, `notes`, `isbn`, `publisher`, `language`, `format`, `location`, `loanedTo`, `price`, `genres`, `custom`, `journal`, `statusLog`, `addedAt`.
+`Item` (`src/types.ts`): `id`, `title`, `kind`, `creator`, `year`, `cover`, `spine`, `status`, `rating`, `progress`, `detail`, `genre`, `date`, optional `pages`, `series`, `tags`, `notes`, `isbn`, `publisher`, `language`, `format`, `location`, `loanedTo`, `price`, `genres`, `custom`, `journal`, `statusLog`, `addedAt`, `media`.
+
+`MediaAttachment`: `id`, `name`, `mime`, `size`, `role` (`epub`, `pdf`, `comic`, `text`, `image`, `audio`, `video`, `link`, `other`), `storage` (`local` or `url`), optional `url`, `addedAt`. Local attachments point at a blob in `memento-media`; URL attachments are requested only when the visitor opens them.
 
 `Shelf`: `id`, `name`, `subtitle`, `ids`.
 

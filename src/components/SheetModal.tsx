@@ -8,6 +8,7 @@ import { Cover } from './shelf'
 import { PasteButton } from './PasteButton'
 import { DetailLookup } from './DetailLookup'
 import { CoverField } from './CoverField'
+import { MediaSourceField } from './MediaSourceField'
 import { TagEditor } from './TagEditor'
 
 /** The three faces of one sheet: a shelf, the list that fills it, and the object itself. */
@@ -46,13 +47,14 @@ type Props = {
   onPasteError?: () => void
   onOpenDupe?: (item: Item) => void
   onSaveDraft?: (another?: boolean) => void
+  onNotify?: (text: string, tone?: 'error') => void
 }
 
 export function SheetModal({
   sheet, leaving, formRef, onClose,
   shelfEdit, shelfName, onShelfName, shelfDesc, onShelfDesc, onSaveShelf,
   pickQuery, onPickQuery, currentShelf, pickMatches, onToggleOnShelf, items,
-  draft = {}, onDraft, issues = {}, dupe = null, scanSupported = false, onScan, onPasteError, onOpenDupe, onSaveDraft,
+  draft = {}, onDraft, issues = {}, dupe = null, scanSupported = false, onScan, onPasteError, onOpenDupe, onSaveDraft, onNotify,
 }: Props) {
   const eyebrow = sheet === 'shelf'
     ? (shelfEdit ? 'EDIT THIS SHELF' : 'MAKE ROOM')
@@ -137,6 +139,7 @@ export function SheetModal({
             </div>
             <label>{t('Author / creator')}<input value={draft.creator || ''} onChange={(event) => set({ creator: event.target.value })} placeholder={t('Who made it?')} /></label>
             <CoverField value={draft.cover || ''} title={draft.title || ''} author={draft.creator || ''} kind={draft.kind || 'Book'} onChange={(url) => set({ cover: url })} />
+            <MediaSourceField attachments={draft.media ?? []} kind={draft.kind || 'Book'} onChange={(media) => set({ media: media.length ? media : undefined })} notify={onNotify} />
             <div className="field-pair">
               <label>{t('Status')}<select value={draft.status || 'Want to read'} onChange={(event) => set({ status: event.target.value })}>{STATUSES.map((status) => <option key={status} value={status}>{t(status)}</option>)}</select></label>
               <label>{t('Personal rating')}<select value={draft.rating || 0} onChange={(event) => set({ rating: Number(event.target.value) })}>{RATINGS.map((n) => <option key={n} value={n}>{n === 0 ? t('Not rated') : `${n} / 5`}</option>)}</select></label>

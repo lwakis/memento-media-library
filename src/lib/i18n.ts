@@ -92,6 +92,7 @@ const PLURALS: Record<string, { en: [string, string]; ru: [string, string, strin
   sessions: { en: ['session', 'sessions'], ru: ['сессия', 'сессии', 'сессий'] },
   shelves: { en: ['shelf', 'shelves'], ru: ['полка', 'полки', 'полок'] },
   times: { en: ['time', 'times'], ru: ['раз', 'раза', 'раз'] },
+  files: { en: ['file', 'files'], ru: ['файл', 'файла', 'файлов'] },
 }
 
 let rulesRu: Intl.PluralRules | null = null
