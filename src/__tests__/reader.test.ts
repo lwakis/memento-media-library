@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { KEYS } from '../lib/keys'
 import {
-  READER_DEFAULT, addReaderBookmark, clearReadingState, countWords, findTextMatches, formatClock, markdownToHtml,
-  nextReaderFit, nextReaderTheme, plainTextFromHtml, plainTextToHtml, readReaderSettings, readReadingState,
+  READER_DEFAULT, addReaderBookmark, clearReadingState, comicRange, comicStep, countWords, findTextMatches, formatClock, markdownToHtml,
+  nextReaderFit, nextReaderTheme, normalizeComicIndex, plainTextFromHtml, plainTextToHtml, readReaderSettings, readReadingState,
   readReadingStates, readingKey, readingMinutes, removeReaderBookmark, saveReaderSettings, saveReadingState,
   stepReaderLineHeight, stepReaderSize,
 } from '../lib/reader'
@@ -14,14 +14,14 @@ describe('reader settings', () => {
     expect(readReaderSettings()).toEqual(READER_DEFAULT)
     expect(readReaderSettings()).toEqual({
       theme: 'paper', size: 100, fit: 'width', lineHeight: 1.75, font: 'serif', width: 'narrow',
-      justify: false, direction: 'ltr', spread: false, autoAdvance: 0,
+      justify: false, direction: 'ltr', spread: false, coverOffset: false, vertical: false, autoAdvance: 0,
     })
   })
 
   it('saves and reads a valid choice', () => {
     const settings = {
       theme: 'dark' as const, size: 120, fit: 'page' as const, lineHeight: 2, font: 'sans' as const,
-      width: 'wide' as const, justify: true, direction: 'rtl' as const, spread: true, autoAdvance: 5,
+      width: 'wide' as const, justify: true, direction: 'rtl' as const, spread: true, coverOffset: true, vertical: false, autoAdvance: 5,
     }
     expect(saveReaderSettings(settings)).toBe(true)
     expect(readReaderSettings()).toEqual(settings)
@@ -51,6 +51,23 @@ describe('reader settings', () => {
     expect(stepReaderLineHeight(1.75, 0.1)).toBe(1.85)
     expect(stepReaderLineHeight(2.2, 0.1)).toBe(2.2)
     expect(stepReaderLineHeight(1.4, -0.1)).toBe(1.4)
+  })
+
+  it('keeps manga spreads aligned and lets the cover stand alone', () => {
+    expect(comicStep(0, false, false)).toBe(1)
+    expect(comicStep(0, true, false)).toBe(2)
+    expect(comicStep(0, true, true)).toBe(1)
+    expect(comicStep(1, true, true)).toBe(2)
+    expect(normalizeComicIndex(0, true, true)).toBe(0)
+    expect(normalizeComicIndex(2, true, true)).toBe(1)
+    expect(normalizeComicIndex(3, true, true)).toBe(3)
+    expect(normalizeComicIndex(2, true, false)).toBe(2)
+    expect(normalizeComicIndex(-4, true, true)).toBe(0)
+    expect(comicRange(0, true, true, 5)).toEqual({ start: 0, count: 1, step: 1 })
+    expect(comicRange(1, true, true, 5)).toEqual({ start: 1, count: 2, step: 2 })
+    expect(comicRange(4, true, true, 5)).toEqual({ start: 3, count: 2, step: 2 })
+    expect(comicRange(2, false, true, 5)).toEqual({ start: 2, count: 1, step: 1 })
+    expect(comicRange(0, true, false, 0)).toEqual({ start: 0, count: 0, step: 1 })
   })
 })
 

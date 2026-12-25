@@ -9,7 +9,8 @@ All notable changes to Memento are documented here. The format follows [Keep a C
 - A lazy full-screen reader/player opens from the object card: EPUB chapter reader with text size and paper/sepia/dark themes, browser PDF viewer, CBZ/image comic reader with buttons, arrow keys, swipe and fit modes, text reader, audio/video playlists with previous/next and auto-advance, and link/download fallback.
 - Local files live in IndexedDB `memento-media` (with an in-memory fallback), never in `localStorage`, never uploaded and never included in JSON exports; **Clear local data** removes them. Reader settings persist in `memento-reader`; reading positions and bookmarks persist in `memento-reading`.
 - Reader polish: EPUB table of contents (EPUB3 nav and EPUB2 NCX), internal chapter links, full-book search with highlighted matches, bookmarks, remembered chapter/scroll position, reading time, line height, serif/sans font, narrow/wide measure, justification and reading direction; Markdown renders headings, lists, quotes, code and links safely.
-- Comic polish: page grid, page slider, zoom, rotation, fit width/page/original, two-page spread, right-to-left manga mode, auto-advance slideshow, neighbour preloading and keyboard shortcuts.
+- Comic polish: page grid with thumbnails, jump-to-page and bookmark marks, page slider, zoom, rotation, fit width/page/original, two-page spread, right-to-left manga mode, auto-advance slideshow, neighbour preloading and keyboard shortcuts.
+- Manga reader polish: **Manga mode** (right-to-left, spread, standalone cover), vertical scroll for webtoons, pinch/double-click/wheel zoom with drag panning, tap zones and immersive chrome, standalone first page, bookmark marks in the page grid and extra shortcuts (`B`, `G`, `S`, `M`, `V`, `H`, `P`).
 - Player polish: shuffle, repeat off/all/one, playback speed, volume/mute, ±10-second seek, track filter, remembered playback position with **Start over**, Media Session lock-screen controls and a download link.
 - Viewer chrome: fullscreen, shortcuts panel (`?`), progress bar, source picker, download action and dark/sepia chrome that follows the reader theme.
 - New `src/lib/media.ts`, `mediaStore.ts`, `zip.ts`, `epub.ts`, `comic.ts`, `reader.ts`, `MediaSourceField.tsx` and `MediaViewer.tsx`; the built-in ZIP reader uses the browser's `DecompressionStream` instead of a bundled archive library.
@@ -20,7 +21,7 @@ All notable changes to Memento are documented here. The format follows [Keep a C
 - Films, TV series, anime, games and music albums now autofill from free, keyless public catalogs: Wikipedia for films, Wikipedia + TVmaze for series, AniList for anime and manga, Wikipedia + CheapShark for games, and iTunes + Wikipedia for albums.
 - Books and comics keep Open Library and gain a Google Books metadata fallback when Open Library returns nothing; manga asks AniList first and tops up with Open Library and Google Books.
 - Cover lookup now works for every kind, names the catalogs under the picker, and caches answers per kind; the About page and privacy docs list every provider.
-- New `src/lib/providers.ts` holds the URL builders, parsers and merge rules; `providers.test.ts` covers them. 995 unit tests across 65 suites; shell 102.1 KiB gzip, CSS 27.9 KiB gzip.
+- New `src/lib/providers.ts` holds the URL builders, parsers and merge rules; `providers.test.ts` covers them. 1003 unit tests across 65 suites; shell 104.6 KiB gzip, CSS 29.0 KiB gzip.
 
 ### Changed — optimization pass
 

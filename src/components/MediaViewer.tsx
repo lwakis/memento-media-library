@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type TouchEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import {
   Bookmark, ChevronLeft, ChevronRight, Download, ExternalLink, Grid, Keyboard, List, Loader2, Maximize, Minimize,
   Minus, Pause, Play, Plus, Repeat, Repeat1, RotateCw, Search, Settings, Shuffle, SkipBack, SkipForward, Trash2,
@@ -12,8 +12,8 @@ import { readSourceBytes, readSourceText, viewerActionLabel, viewerModeFor, type
 import { parseEpub, type EpubBook, type EpubTocEntry } from '../lib/epub'
 import { parseComicArchive, type ComicPage } from '../lib/comic'
 import {
-  addReaderBookmark, countWords, findTextMatches, formatClock, markdownToHtml, nextReaderFit, nextReaderTheme,
-  plainTextFromHtml, plainTextToHtml, readReaderSettings, readReadingState, readingKey, readingMinutes,
+  addReaderBookmark, comicRange, countWords, findTextMatches, formatClock, markdownToHtml, nextReaderFit, nextReaderTheme,
+  normalizeComicIndex, plainTextFromHtml, plainTextToHtml, readReaderSettings, readReadingState, readingKey, readingMinutes,
   removeReaderBookmark, saveReaderSettings, saveReadingState, stepReaderSize, type ReaderBookmark, type ReaderDirection,
   type ReaderFit, type ReaderFont, type ReaderSettings, type ReaderTheme, type ReaderWidth, type ReadingState,
 } from '../lib/reader'
@@ -52,6 +52,7 @@ function ReaderSettingsPanel({ settings, mode, onChange, onClose }: {
 }) {
   const textMode = mode === 'epub' || mode === 'text'
   const visualMode = mode === 'comic' || mode === 'image'
+  const mangaMode = settings.direction === 'rtl' && settings.spread && settings.coverOffset && !settings.vertical
   return (
     <PanelShell title={t('Reader settings')} onClose={onClose}>
       <div className="media-setting-group">
@@ -113,8 +114,26 @@ function ReaderSettingsPanel({ settings, mode, onChange, onClose }: {
             </select>
           </label>
           <label className="media-check">
-            <input type="checkbox" checked={settings.spread} onChange={(event) => onChange({ spread: event.target.checked })} />
+            <input type="checkbox" checked={settings.spread} disabled={settings.vertical} onChange={(event) => onChange({ spread: event.target.checked })} />
             <span>{t('Two-page spread')}</span>
+          </label>
+          <label className="media-check">
+            <input type="checkbox" checked={settings.coverOffset} disabled={settings.vertical} onChange={(event) => onChange({ coverOffset: event.target.checked })} />
+            <span>{t('First page alone')}</span>
+          </label>
+          <label className="media-check">
+            <input type="checkbox" checked={settings.vertical} onChange={(event) => onChange({ vertical: event.target.checked })} />
+            <span>{t('Vertical scroll')}</span>
+          </label>
+          <label className="media-check">
+            <input
+              type="checkbox"
+              checked={mangaMode}
+              onChange={(event) => onChange(event.target.checked
+                ? { direction: 'rtl', spread: true, coverOffset: true, vertical: false }
+                : { direction: 'ltr', spread: false, coverOffset: false })}
+            />
+            <span>{t('Manga mode')}</span>
           </label>
           <label className="media-setting">
             <span>{t('Auto-advance')}</span>
@@ -125,6 +144,7 @@ function ReaderSettingsPanel({ settings, mode, onChange, onClose }: {
               <option value={10}>{t('10 seconds')}</option>
             </select>
           </label>
+          <p className="media-panel-note">{t('Tap left or right to turn pages, center to hide controls.')}</p>
         </>
       )}
       {(textMode || visualMode) && (
@@ -158,6 +178,13 @@ function ShortcutsPanel({ mode, onClose }: { mode: MediaViewerMode | null; onClo
       ['0', t('Reset zoom')],
       ['R', t('Rotate')],
       ['Space', t('Next')],
+      ['B', t('Add bookmark')],
+      ['G', t('Pages')],
+      ['S', t('Reader settings')],
+      ['M', t('Manga mode')],
+      ['V', t('Vertical scroll')],
+      ['H', t('Hide controls')],
+      ['P', t('Play / pause')],
     )
   }
   if (mode === 'audio' || mode === 'video') {
@@ -238,15 +265,23 @@ function BookmarksPanel({ bookmarks, onAdd, onJump, onRemove, onClose }: {
   )
 }
 
-function ContentsPanel({ mode, toc, pages, current, onPick, onClose }: {
+function ContentsPanel({ mode, toc, pages, current, bookmarked, onPick, onClose }: {
   mode: MediaViewerMode | null
   toc: EpubTocEntry[]
   pages: ComicPage[]
   current: number
+  bookmarked: Set<number>
   onPick: (index: number) => void
   onClose: () => void
 }) {
   const isEpub = mode === 'epub'
+  const [jump, setJump] = useState('')
+  const jumpToPage = () => {
+    const page = Number(jump)
+    if (!Number.isFinite(page) || page < 1 || page > pages.length) return
+    onPick(Math.round(page) - 1)
+    setJump('')
+  }
   return (
     <PanelShell title={isEpub ? t('Contents') : t('Pages')} onClose={onClose}>
       {isEpub ? (
@@ -260,14 +295,32 @@ function ContentsPanel({ mode, toc, pages, current, onPick, onClose }: {
           </ol>
         ) : <p className="media-panel-empty">{t('No contents.')}</p>
       ) : pages.length ? (
-        <div className="media-page-grid">
-          {pages.map((page, at) => (
-            <button key={`${page.url}-${at}`} type="button" className={at === current ? 'on' : ''} aria-label={`${t('Page')} ${at + 1}`} onClick={() => onPick(at)}>
-              <img src={page.url} alt="" loading="lazy" />
-              <span>{at + 1}</span>
-            </button>
-          ))}
-        </div>
+        <>
+          <p className="media-panel-note">{count(pages.length, 'pages')}</p>
+          <form className="media-page-jump" onSubmit={(event) => { event.preventDefault(); jumpToPage() }}>
+            <label>
+              <span>{t('Go to page')}</span>
+              <input type="number" min={1} max={pages.length} value={jump} onChange={(event) => setJump(event.target.value)} />
+            </label>
+            <button type="submit" className="outline-btn">{t('Go')}</button>
+          </form>
+          <div className="media-page-grid">
+            {pages.map((page, at) => (
+              <button
+                key={`${page.url}-${at}`}
+                type="button"
+                className={`${at === current ? 'on' : ''} ${bookmarked.has(at) ? 'bookmarked' : ''}`.trim()}
+                aria-label={`${t('Page')} ${at + 1}`}
+                aria-current={at === current ? 'page' : undefined}
+                onClick={() => onPick(at)}
+              >
+                <img src={page.url} alt="" loading="lazy" />
+                {bookmarked.has(at) && <span className="media-page-bookmark" aria-hidden="true"><Bookmark size={10} /></span>}
+                <span>{at + 1}</span>
+              </button>
+            ))}
+          </div>
+        </>
       ) : <p className="media-panel-empty">{t('No pages found.')}</p>}
     </PanelShell>
   )
@@ -472,7 +525,17 @@ function TextReader({ text, markdown, scroll, scrollNonce, onScroll, highlight }
   )
 }
 
-function ComicReader({ pages, title, index, onIndexChange, fit, direction, spread, autoAdvance }: {
+type ComicTouch = {
+  startX: number
+  startY: number
+  startTime: number
+  panX: number
+  panY: number
+  moved: boolean
+  pinch?: { distance: number; zoom: number; midX: number; midY: number; panX: number; panY: number }
+}
+
+function ComicReader({ pages, title, index, onIndexChange, fit, direction, spread, autoAdvance, coverOffset, vertical, onToggleManga, onToggleVertical, onOpenPages, onOpenSettings, onToggleChrome }: {
   pages: ComicPage[]
   title: string
   index: number
@@ -481,106 +544,285 @@ function ComicReader({ pages, title, index, onIndexChange, fit, direction, sprea
   direction: ReaderDirection
   spread: boolean
   autoAdvance: number
+  coverOffset: boolean
+  vertical: boolean
+  onToggleManga?: () => void
+  onToggleVertical?: () => void
+  onOpenPages?: () => void
+  onOpenSettings?: () => void
+  onToggleChrome?: () => void
 }) {
   const [zoom, setZoom] = useState(1)
   const [rotate, setRotate] = useState(0)
+  const [pan, setPan] = useState({ x: 0, y: 0 })
   const [playing, setPlaying] = useState(false)
-  const touch = useRef<number | null>(null)
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const pageRefs = useRef<(HTMLImageElement | null)[]>([])
+  const visibleRef = useRef(index)
+  const touch = useRef<ComicTouch | null>(null)
+  const drag = useRef<{ pointerId: number; startX: number; startY: number; panX: number; panY: number } | null>(null)
   const changeRef = useRef(onIndexChange)
   changeRef.current = onIndexChange
-  const step = spread ? 2 : 1
-  const page = pages[index] ?? pages[0]
+  const spreadActive = spread && !vertical
+  const range = comicRange(index, spreadActive, coverOffset, pages.length)
+  const start = vertical ? Math.max(0, Math.min(pages.length - 1, index)) : range.start
+  const step = vertical ? 1 : range.step
+  const page = pages[start] ?? pages[0]
+  const canPan = !vertical && (zoom > 1 || rotate % 180 !== 0)
   const go = (next: number) => {
     const clamped = Math.max(0, Math.min(pages.length - 1, next))
     if (clamped !== index) onIndexChange(clamped)
   }
-  const goNext = () => go(index + step)
-  const goPrev = () => go(index - step)
-  useEffect(() => { setZoom(1); setRotate(0); setPlaying(false) }, [pages])
+  const goNext = () => go(start + step)
+  const goPrev = () => go(start - step)
+  const scrollToPage = (at: number) => {
+    const stage = stageRef.current
+    const element = pageRefs.current[at]
+    if (!stage || !element) return
+    if (typeof element.scrollIntoView === 'function') element.scrollIntoView({ block: 'start' })
+    else stage.scrollTop = element.offsetTop
+  }
+  useEffect(() => { setZoom(1); setRotate(0); setPan({ x: 0, y: 0 }); setPlaying(false); visibleRef.current = index }, [pages])
+  useEffect(() => { setZoom(1); setRotate(0); setPan({ x: 0, y: 0 }) }, [index])
   useEffect(() => {
     if (!playing || autoAdvance <= 0 || pages.length <= 1) return
     const timer = window.setInterval(() => {
-      const next = index + step
+      const next = start + step
       if (next >= pages.length) { setPlaying(false); return }
       changeRef.current(next)
     }, autoAdvance * 1000)
     return () => window.clearInterval(timer)
-  }, [playing, autoAdvance, index, step, pages.length])
+  }, [playing, autoAdvance, start, step, pages.length])
   useEffect(() => {
-    if (typeof Image === 'undefined') return
-    for (const offset of [-step, step, step * 2]) {
-      const neighbor = pages[index + offset]
+    if (vertical || typeof Image === 'undefined') return
+    for (const offset of [-step * 2, -step, step, step * 2]) {
+      const neighbor = pages[start + offset]
       if (neighbor) {
         const image = new Image()
         image.src = neighbor.url
       }
     }
-  }, [index, pages, step])
+  }, [start, pages, step, vertical])
+  useEffect(() => {
+    if (!vertical) { visibleRef.current = index; return }
+    visibleRef.current = index
+    scrollToPage(index)
+  }, [vertical, pages])
+  useEffect(() => {
+    if (!vertical) { visibleRef.current = index; return }
+    if (visibleRef.current === index) return
+    visibleRef.current = index
+    scrollToPage(index)
+  }, [vertical, index])
+  const onStageScroll = () => {
+    if (!vertical) return
+    const stage = stageRef.current
+    if (!stage) return
+    const stageRect = stage.getBoundingClientRect()
+    const center = stageRect.top + stageRect.height / 2
+    let best = 0
+    let bestDist = Infinity
+    pageRefs.current.forEach((element, at) => {
+      if (!element) return
+      const rect = element.getBoundingClientRect()
+      const dist = center < rect.top ? rect.top - center : center > rect.bottom ? center - rect.bottom : 0
+      if (dist < bestDist) { bestDist = dist; best = at }
+    })
+    if (best !== visibleRef.current) {
+      visibleRef.current = best
+      onIndexChange(best)
+    }
+  }
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.tagName === 'BUTTON' || target.isContentEditable)) return
       const rtl = direction === 'rtl'
-      if (event.key === 'ArrowLeft') { event.preventDefault(); if (rtl) goNext(); else goPrev() }
-      else if (event.key === 'ArrowRight') { event.preventDefault(); if (rtl) goPrev(); else goNext() }
-      else if (event.key === 'PageDown' || event.key === ' ') { event.preventDefault(); goNext() }
-      else if (event.key === 'PageUp') { event.preventDefault(); goPrev() }
-      else if (event.key === 'Home') { event.preventDefault(); go(0) }
-      else if (event.key === 'End') { event.preventDefault(); go(pages.length - 1) }
-      else if (event.key === '+' || event.key === '=') { event.preventDefault(); setZoom((value) => Math.min(4, Math.round((value + 0.25) * 100) / 100)) }
-      else if (event.key === '-') { event.preventDefault(); setZoom((value) => Math.max(1, Math.round((value - 0.25) * 100) / 100)) }
-      else if (event.key === '0') { event.preventDefault(); setZoom(1) }
-      else if (event.key.toLowerCase() === 'r') { event.preventDefault(); setRotate((value) => (value + 90) % 360) }
+      const key = event.key
+      const lower = key.toLowerCase()
+      if (key === 'ArrowLeft') { event.preventDefault(); if (rtl) goNext(); else goPrev() }
+      else if (key === 'ArrowRight') { event.preventDefault(); if (rtl) goPrev(); else goNext() }
+      else if (key === 'ArrowDown' || key === 'PageDown' || key === ' ') { event.preventDefault(); goNext() }
+      else if (key === 'ArrowUp' || key === 'PageUp') { event.preventDefault(); goPrev() }
+      else if (key === 'Home') { event.preventDefault(); go(0) }
+      else if (key === 'End') { event.preventDefault(); go(pages.length - 1) }
+      else if (key === '+' || key === '=') { if (vertical) return; event.preventDefault(); setZoom((value) => Math.min(4, Math.round((value + 0.25) * 100) / 100)) }
+      else if (key === '-') { if (vertical) return; event.preventDefault(); setZoom((value) => Math.max(1, Math.round((value - 0.25) * 100) / 100)) }
+      else if (key === '0') { if (vertical) return; event.preventDefault(); setZoom(1); setPan({ x: 0, y: 0 }) }
+      else if (lower === 'r') { if (vertical) return; event.preventDefault(); setRotate((value) => (value + 90) % 360) }
+      else if (lower === 'p') { event.preventDefault(); setPlaying((value) => !value) }
+      else if (lower === 'g') { event.preventDefault(); onOpenPages?.() }
+      else if (lower === 's') { event.preventDefault(); onOpenSettings?.() }
+      else if (lower === 'm') { event.preventDefault(); onToggleManga?.() }
+      else if (lower === 'v') { event.preventDefault(); onToggleVertical?.() }
+      else if (lower === 'h') { event.preventDefault(); onToggleChrome?.() }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
   if (!page) return <div className="media-error" role="alert"><p>{t('No pages found.')}</p></div>
-  const visible = spread ? pages.slice(index, index + 2) : pages.slice(index, index + 1)
-  if (direction === 'rtl' && visible.length > 1) visible.reverse()
-  const counter = visible.length > 1 ? `${index + 1}–${index + visible.length} / ${pages.length}` : `${index + 1} / ${pages.length}`
+  const visible = vertical ? pages : pages.slice(start, start + range.count)
+  const ordered = !vertical && direction === 'rtl' && visible.length > 1 ? [...visible].reverse() : visible
+  const counter = vertical
+    ? `${index + 1} / ${pages.length}`
+    : visible.length > 1 ? `${start + 1}–${start + visible.length} / ${pages.length}` : `${start + 1} / ${pages.length}`
+  const percent = Math.round(((start + 1) / pages.length) * 100)
+  const atStart = vertical ? index <= 0 : start <= 0
+  const atEnd = vertical ? index >= pages.length - 1 : start + step >= pages.length
+  const transform = `${pan.x || pan.y ? `translate(${pan.x}px, ${pan.y}px) ` : ''}rotate(${rotate}deg) scale(${zoom})`
+  const zoomBy = (delta: number) => setZoom((value) => Math.max(1, Math.min(4, Math.round((value + delta) * 100) / 100)))
+  const resetZoom = () => { setZoom(1); setPan({ x: 0, y: 0 }) }
+  const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    if (vertical) return
+    const touches = event.touches
+    if (touches.length >= 2) {
+      const a = touches[0]
+      const b = touches[1]
+      const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+      touch.current = {
+        startX: a.clientX, startY: a.clientY, startTime: Date.now(), panX: pan.x, panY: pan.y, moved: true,
+        pinch: { distance, zoom, midX: (a.clientX + b.clientX) / 2, midY: (a.clientY + b.clientY) / 2, panX: pan.x, panY: pan.y },
+      }
+      return
+    }
+    const first = touches[0]
+    if (!first) return
+    touch.current = { startX: first.clientX, startY: first.clientY ?? 0, startTime: Date.now(), panX: pan.x, panY: pan.y, moved: false }
+  }
+  const onTouchMove = (event: TouchEvent<HTMLDivElement>) => {
+    if (vertical) return
+    const state = touch.current
+    if (!state) return
+    const touches = event.touches
+    if (touches.length >= 2 && state.pinch) {
+      const a = touches[0]
+      const b = touches[1]
+      const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+      const ratio = state.pinch.distance > 0 ? distance / state.pinch.distance : 1
+      setZoom(Math.max(1, Math.min(4, Math.round(state.pinch.zoom * ratio * 100) / 100)))
+      const midX = (a.clientX + b.clientX) / 2
+      const midY = (a.clientY + b.clientY) / 2
+      setPan({ x: state.pinch.panX + (midX - state.pinch.midX), y: state.pinch.panY + (midY - state.pinch.midY) })
+      state.moved = true
+      return
+    }
+    const first = touches[0]
+    if (!first) return
+    const dx = first.clientX - state.startX
+    const dy = (first.clientY ?? 0) - state.startY
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) state.moved = true
+    if (canPan) setPan({ x: state.panX + dx, y: state.panY + dy })
+  }
+  const onTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    if (vertical) return
+    const state = touch.current
+    touch.current = null
+    if (!state || state.pinch) return
+    const end = event.changedTouches[0]
+    if (!end) return
+    const dx = end.clientX - state.startX
+    const dy = (end.clientY ?? state.startY) - state.startY
+    const elapsed = Date.now() - state.startTime
+    if (canPan) return
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+      const rtl = direction === 'rtl'
+      if (rtl ? dx > 0 : dx < 0) goNext()
+      else goPrev()
+      return
+    }
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && elapsed < 500) {
+      const rect = event.currentTarget.getBoundingClientRect()
+      const width = rect.width || window.innerWidth || 1
+      const x = end.clientX - rect.left
+      const rtl = direction === 'rtl'
+      if (x < width * 0.3) { if (rtl) goNext(); else goPrev() }
+      else if (x > width * 0.7) { if (rtl) goPrev(); else goNext() }
+      else onToggleChrome?.()
+    }
+  }
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (vertical || event.pointerType === 'touch' || !canPan) return
+    drag.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, panX: pan.x, panY: pan.y }
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+  }
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const state = drag.current
+    if (!state || state.pointerId !== event.pointerId) return
+    setPan({ x: state.panX + event.clientX - state.startX, y: state.panY + event.clientY - state.startY })
+  }
+  const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (drag.current?.pointerId === event.pointerId) drag.current = null
+  }
+  const onWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
+    if (vertical || !(event.ctrlKey || event.metaKey || event.altKey)) return
+    event.preventDefault()
+    zoomBy(event.deltaY < 0 ? 0.25 : -0.25)
+  }
+  const onDoubleClick = () => {
+    if (vertical) return
+    if (zoom > 1) resetZoom()
+    else { setZoom(2); setPan({ x: 0, y: 0 }) }
+  }
   return (
     <div
-      className={`media-comic fit-${fit} dir-${direction} ${spread ? 'spread' : ''}`.trim()}
-      onTouchStart={(event) => { touch.current = event.touches[0]?.clientX ?? null }}
-      onTouchEnd={(event) => {
-        const start = touch.current
-        touch.current = null
-        if (start === null) return
-        const end = event.changedTouches[0]?.clientX ?? start
-        const rtl = direction === 'rtl'
-        if (rtl ? end - start > 50 : start - end > 50) goNext()
-        else if (rtl ? start - end > 50 : end - start > 50) goPrev()
-      }}
+      className={`media-comic fit-${fit} dir-${direction} ${spreadActive ? 'spread' : ''} ${vertical ? 'vertical' : ''} ${canPan ? 'can-pan' : ''}`.trim()}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={() => { touch.current = null }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onWheel={onWheel}
+      onDoubleClick={onDoubleClick}
     >
-      <div className="media-comic-stage">
-        {visible.map((entry, at) => (
-          <img
-            key={`${entry.url}-${at}`}
-            src={entry.url}
-            alt={`${title} — ${entry.name}`}
-            draggable={false}
-            style={{ transform: `rotate(${rotate}deg) scale(${zoom})` }}
-          />
-        ))}
+      <div className="media-comic-stage" ref={stageRef} onScroll={onStageScroll}>
+        {vertical
+          ? pages.map((entry, at) => (
+            <img
+              key={`${entry.url}-${at}`}
+              ref={(element) => { pageRefs.current[at] = element }}
+              src={entry.url}
+              alt={`${title} — ${entry.name}`}
+              draggable={false}
+              loading={at === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+            />
+          ))
+          : ordered.map((entry, at) => (
+            <img
+              key={`${entry.url}-${at}`}
+              src={entry.url}
+              alt={`${title} — ${entry.name}`}
+              draggable={false}
+              decoding="async"
+              style={{ transform }}
+            />
+          ))}
       </div>
       <div className="media-reader-nav">
-        <button type="button" className="outline-btn" onClick={goPrev} disabled={index === 0}>
+        <button type="button" className="outline-btn" onClick={goPrev} disabled={atStart}>
           <ChevronLeft size={14} /> {t('Previous')}
         </button>
         <div className="media-reader-status">
           <span>{counter}</span>
-          <input type="range" aria-label={t('Page')} min={1} max={pages.length} value={index + 1} onChange={(event) => go(Number(event.target.value) - 1)} />
+          <small>{percent}%</small>
+          <input type="range" aria-label={t('Page')} min={1} max={pages.length} value={start + 1} onChange={(event) => go(Number(event.target.value) - 1)} />
         </div>
-        <button type="button" className="outline-btn" onClick={goNext} disabled={index + step >= pages.length}>
+        <button type="button" className="outline-btn" onClick={goNext} disabled={atEnd}>
           {t('Next')} <ChevronRight size={14} />
         </button>
       </div>
       <div className="media-comic-tools">
-        <button type="button" className="media-tool" aria-label={t('Zoom out')} onClick={() => setZoom((value) => Math.max(1, Math.round((value - 0.25) * 100) / 100))}><ZoomOut size={14} /></button>
-        <button type="button" className="media-tool" aria-label={t('Zoom in')} onClick={() => setZoom((value) => Math.min(4, Math.round((value + 0.25) * 100) / 100))}><ZoomIn size={14} /></button>
-        <button type="button" className="media-tool" aria-label={t('Reset zoom')} onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
-        <button type="button" className="media-tool" aria-label={t('Rotate')} onClick={() => setRotate((value) => (value + 90) % 360)}><RotateCw size={14} /></button>
+        {!vertical && (
+          <>
+            <button type="button" className="media-tool" aria-label={t('Zoom out')} onClick={() => zoomBy(-0.25)}><ZoomOut size={14} /></button>
+            <button type="button" className="media-tool" aria-label={t('Zoom in')} onClick={() => zoomBy(0.25)}><ZoomIn size={14} /></button>
+            <button type="button" className="media-tool" aria-label={t('Reset zoom')} onClick={resetZoom}>{Math.round(zoom * 100)}%</button>
+            <button type="button" className="media-tool" aria-label={t('Rotate')} onClick={() => setRotate((value) => (value + 90) % 360)}><RotateCw size={14} /></button>
+          </>
+        )}
         <button type="button" className="media-tool" aria-label={playing ? t('Pause') : t('Play')} aria-pressed={playing} onClick={() => setPlaying((value) => !value)}>{playing ? <Pause size={14} /> : <Play size={14} />}</button>
         <a className="media-tool" href={page.url} download={page.name} aria-label={t('Download')}><Download size={14} /></a>
       </div>
@@ -904,6 +1146,7 @@ export function MediaViewer({ item, onClose, onProgress }: { item: Item; onClose
   const [textNonce, setTextNonce] = useState(0)
   const [progressPercent, setProgressPercent] = useState(0)
   const [fullscreen, setFullscreen] = useState(false)
+  const [chromeHidden, setChromeHidden] = useState(false)
   const [reading, setReading] = useState<ReadingState>({})
   const mode = sources.length ? viewerModeFor(sources.map((source) => source.attachment)) : declaredMode
 
@@ -989,6 +1232,7 @@ export function MediaViewer({ item, onClose, onProgress }: { item: Item; onClose
     setComicIndex(0)
     setTextScroll(0)
     setProgressPercent(0)
+    setChromeHidden(false)
   }, [selected?.attachment.id])
 
   useEffect(() => {
@@ -1096,7 +1340,8 @@ export function MediaViewer({ item, onClose, onProgress }: { item: Item; onClose
   const goComic = (next: number) => {
     const pages = mode === 'comic' ? doc.pages : imagePages
     if (!pages?.length) return
-    const clamped = Math.max(0, Math.min(pages.length - 1, next))
+    const spreadActive = settings.spread && !settings.vertical
+    const clamped = Math.max(0, Math.min(pages.length - 1, normalizeComicIndex(next, spreadActive, settings.coverOffset)))
     if (clamped === comicIndex) return
     setComicIndex(clamped)
     updateReading({ page: clamped })
@@ -1124,6 +1369,11 @@ export function MediaViewer({ item, onClose, onProgress }: { item: Item; onClose
   const changeTheme = () => updateSettings({ theme: nextReaderTheme(settings.theme) })
   const changeSize = (delta: number) => updateSettings({ size: stepReaderSize(settings.size, delta) })
   const toggleFit = () => updateSettings({ fit: nextReaderFit(settings.fit) })
+  const mangaMode = settings.direction === 'rtl' && settings.spread && settings.coverOffset && !settings.vertical
+  const toggleManga = () => updateSettings(mangaMode
+    ? { direction: 'ltr', spread: false, coverOffset: false }
+    : { direction: 'rtl', spread: true, coverOffset: true, vertical: false })
+  const toggleVertical = () => updateSettings({ vertical: !settings.vertical })
 
   const openPanel = (next: Panel) => setPanel((current) => current === next ? null : next)
 
@@ -1139,12 +1389,15 @@ export function MediaViewer({ item, onClose, onProgress }: { item: Item; onClose
       label = `${t('Text')} · ${Math.round(textScroll * 100)}%`
       patch = { scroll: textScroll }
     } else if (mode === 'comic' || mode === 'image') {
-      label = `${t('Page')} ${comicIndex + 1}`
-      patch = { page: comicIndex }
+      const page = normalizeComicIndex(comicIndex, settings.spread && !settings.vertical, settings.coverOffset)
+      label = `${t('Page')} ${page + 1}`
+      patch = { page }
     } else return
     const entry = addReaderBookmark(stateKey, { label, ...patch })
     if (entry) setReading(readReadingState(stateKey) ?? {})
   }
+  const addBookmarkRef = useRef(addBookmark)
+  addBookmarkRef.current = addBookmark
 
   const removeBookmark = (id: string) => {
     if (!stateKey) return
@@ -1247,11 +1500,14 @@ export function MediaViewer({ item, onClose, onProgress }: { item: Item; onClose
       } else if (event.key.toLowerCase() === 'f') {
         event.preventDefault()
         toggleFullscreen()
+      } else if (event.key.toLowerCase() === 'b' && (mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image')) {
+        event.preventDefault()
+        addBookmarkRef.current()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [mode])
 
   const pickerSources = mode === 'epub' ? epubSources
     : mode === 'pdf' ? pdfSources
@@ -1269,9 +1525,10 @@ export function MediaViewer({ item, onClose, onProgress }: { item: Item; onClose
     '--reader-direction': settings.direction,
   } as CSSProperties
   const isMarkdown = selected ? /\.(md|markdown)$/i.test(selected.attachment.name) || selected.attachment.mime.toLowerCase().includes('markdown') : false
+  const bookmarkedPages = useMemo(() => new Set((reading.bookmarks ?? []).map((entry) => entry.page).filter((page): page is number => typeof page === 'number')), [reading.bookmarks])
   const showProgress = mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image' || mode === 'audio' || mode === 'video'
   return (
-    <Dialog open onClose={onClose} label={item.title} className={`media-viewer reader-${settings.theme}`} backdropClassName="media-viewer-backdrop">
+    <Dialog open onClose={onClose} label={item.title} className={`media-viewer reader-${settings.theme}${chromeHidden ? ' chrome-hidden' : ''}`} backdropClassName="media-viewer-backdrop">
       <header className="media-viewer-bar">
         <button type="button" className="media-viewer-close" aria-label={t('Close')} onClick={onClose}><X size={20} /></button>
         <div className="media-viewer-heading">
@@ -1358,6 +1615,13 @@ export function MediaViewer({ item, onClose, onProgress }: { item: Item; onClose
                   direction={settings.direction}
                   spread={settings.spread}
                   autoAdvance={settings.autoAdvance}
+                  coverOffset={settings.coverOffset}
+                  vertical={settings.vertical}
+                  onToggleManga={toggleManga}
+                  onToggleVertical={toggleVertical}
+                  onOpenPages={() => openPanel('contents')}
+                  onOpenSettings={() => openPanel('settings')}
+                  onToggleChrome={() => setChromeHidden((value) => !value)}
                 />
               ) : null
         )}
@@ -1372,6 +1636,13 @@ export function MediaViewer({ item, onClose, onProgress }: { item: Item; onClose
             direction={settings.direction}
             spread={settings.spread}
             autoAdvance={settings.autoAdvance}
+            coverOffset={settings.coverOffset}
+            vertical={settings.vertical}
+            onToggleManga={toggleManga}
+            onToggleVertical={toggleVertical}
+            onOpenPages={() => openPanel('contents')}
+            onOpenSettings={() => openPanel('settings')}
+            onToggleChrome={() => setChromeHidden((value) => !value)}
           />
         )}
         {!loading && !error && mode === 'text' && (
@@ -1405,6 +1676,7 @@ export function MediaViewer({ item, onClose, onProgress }: { item: Item; onClose
           toc={doc.epub?.toc ?? []}
           pages={mode === 'comic' ? doc.pages ?? [] : imagePages}
           current={mode === 'epub' ? epubIndex : comicIndex}
+          bookmarked={bookmarkedPages}
           onPick={(index) => {
             if (mode === 'epub') goEpub(index)
             else goComic(index)

@@ -17,6 +17,8 @@ export type ReaderSettings = {
   justify: boolean
   direction: ReaderDirection
   spread: boolean
+  coverOffset: boolean
+  vertical: boolean
   autoAdvance: number
 }
 
@@ -30,6 +32,8 @@ export const READER_DEFAULT: ReaderSettings = {
   justify: false,
   direction: 'ltr',
   spread: false,
+  coverOffset: false,
+  vertical: false,
   autoAdvance: 0,
 }
 
@@ -54,10 +58,12 @@ export function readReaderSettings(): ReaderSettings {
   const justify = raw.justify === true
   const direction = raw.direction === 'rtl' ? 'rtl' : 'ltr'
   const spread = raw.spread === true
+  const coverOffset = raw.coverOffset === true
+  const vertical = raw.vertical === true
   const autoAdvance = typeof raw.autoAdvance === 'number' && Number.isFinite(raw.autoAdvance)
     ? clamp(Math.round(raw.autoAdvance), 0, 30)
     : READER_DEFAULT.autoAdvance
-  return { theme, size, fit, lineHeight, font, width, justify, direction, spread, autoAdvance }
+  return { theme, size, fit, lineHeight, font, width, justify, direction, spread, coverOffset, vertical, autoAdvance }
 }
 
 export function saveReaderSettings(settings: ReaderSettings): boolean {
@@ -82,6 +88,28 @@ export function nextReaderFit(fit: ReaderFit): ReaderFit {
   if (fit === 'width') return 'page'
   if (fit === 'page') return 'original'
   return 'width'
+}
+
+/** how many pages a turn advances: one for single pages and a cover, two for a spread */
+export function comicStep(index: number, spread: boolean, coverOffset: boolean): number {
+  if (!spread) return 1
+  if (coverOffset && index === 0) return 1
+  return 2
+}
+
+/** keep a spread aligned to its first page when the cover stands alone */
+export function normalizeComicIndex(index: number, spread: boolean, coverOffset: boolean): number {
+  const safe = Math.max(0, Math.round(index))
+  if (!spread || !coverOffset || safe <= 0) return safe
+  return safe % 2 === 0 ? safe - 1 : safe
+}
+
+/** the first page, how many pages show together and how far a turn moves */
+export function comicRange(index: number, spread: boolean, coverOffset: boolean, total: number): { start: number; count: number; step: number } {
+  if (total <= 0) return { start: 0, count: 0, step: 1 }
+  const start = Math.min(total - 1, normalizeComicIndex(index, spread, coverOffset))
+  const count = !spread ? 1 : coverOffset && start === 0 ? 1 : Math.min(2, total - start)
+  return { start, count, step: comicStep(start, spread, coverOffset) }
 }
 
 export type ReaderBookmark = {
