@@ -33,13 +33,14 @@ All persistent state is in `localStorage`, written through `src/lib/storage.ts`.
 | `memento-room-presets` | `RoomPreset[]` JSON | `App` | `roomPresets.ts` | Saved room looks (capped at 12). |
 | `memento-a11y` | `A11y` JSON | `App` | `a11y.ts` | High-contrast and easy-reading switches. |
 | `memento-search-history` | `string[]` JSON | `App` | `searchHistory.ts` | Recent searches (capped at 12). |
-| `memento-reader` | `ReaderSettings` JSON | `MediaViewer` | `reader.ts` | Reader theme (`paper`/`sepia`/`dark`), text size (80–160) and comic fit (`width`/`page`). |
+| `memento-reader` | `ReaderSettings` JSON | `MediaViewer` | `reader.ts` | Reader theme (`paper`/`sepia`/`dark`), text size (80–160), line height (1.4–2.2), font (`serif`/`sans`), width (`narrow`/`wide`), justification, direction (`ltr`/`rtl`), fit (`width`/`page`/`original`), two-page spread and auto-advance seconds. |
+| `memento-reading` | `ReadingStates` JSON | `MediaViewer` | `reader.ts` | Per item and source: chapter, scroll ratio, page, playback time, track id and bookmarks. |
 
 Cover and lookup responses are cached under `memento.covers.*`, `memento.works.*`, `memento.desc.*` and `memento.isbn.*` in `src/lib/jsonCache.ts`, with a seven-day TTL (`VITE_CACHE_TTL_DAYS`). All four prefixes are removed by Clear local data.
 
 ## Local media (IndexedDB)
 
-Large files do not belong in `localStorage`. The visitor's own books, comics, films and music live in the IndexedDB database `memento-media` (object store `files`), keyed by attachment id. `src/lib/mediaStore.ts` owns the database, falls back to an in-memory map when IndexedDB is unavailable, and cleans up blobs whose attachment is no longer referenced by an item or a trash entry. Local blobs are never uploaded, never cached by the service worker and never included in JSON exports; exports carry only the `media` metadata (names, roles, sizes and direct URLs). **Clear local data** clears the whole store.
+Large files do not belong in `localStorage`. The visitor's own books, comics, films and music live in the IndexedDB database `memento-media` (object store `files`), keyed by attachment id. `src/lib/mediaStore.ts` owns the database, falls back to an in-memory map when IndexedDB is unavailable, and cleans up blobs whose attachment is no longer referenced by an item or a trash entry. Local blobs are never uploaded, never cached by the service worker and never included in JSON exports; exports carry only the `media` metadata (names, roles, sizes and direct URLs). Reading positions and bookmarks are small metadata entries in `memento-reading`, not blobs. **Clear local data** clears the whole store and the reading key.
 
 ## Core types
 

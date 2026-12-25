@@ -22,7 +22,7 @@ Covers come from public catalogs and image sources when the network is available
 
 ## Can I read, watch or listen inside Memento?
 
-Yes — for files you attach yourself. Open an object, edit it, and use **Your copy** to add local files or a direct link. The object card then offers **Read**, **Watch**, **Listen** or **Open** and opens a full-screen reader or player. Memento never downloads media on its own; local files stay in this browser and are not included in JSON exports. See the [user guide](user-guide.md#9-read-watch-and-listen-to-your-own-files).
+Yes — for files you attach yourself. Open an object, edit it, and use **Your copy** to add local files or a direct link. The object card then offers **Read**, **Watch**, **Listen** or **Open** and opens a full-screen reader or player. The reader adds contents, search with highlights, bookmarks, remembered positions and typography controls; comics add a page grid, zoom, rotation, spread, manga direction and auto-advance; the player adds playlists, shuffle, repeat, speed, volume, seek, track filter and resume. Memento never downloads media on its own; local files stay in this browser and are not included in JSON exports. See the [user guide](user-guide.md#9-read-watch-and-listen-to-your-own-files).
 
 ## Does it scan barcodes?
 

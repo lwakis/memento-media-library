@@ -2,7 +2,7 @@
 
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
 [![Node.js >= 20.19](https://img.shields.io/badge/node-%3E%3D20.19-339933.svg)](package.json)
-[![Tests: 970 passing](https://img.shields.io/badge/tests-970%20passing-brightgreen.svg)](#test)
+[![Tests: 995 passing](https://img.shields.io/badge/tests-995%20passing-brightgreen.svg)](#test)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 A React + TypeScript web app for a personal media archive, built around a full 3D room with a real bookcase. The library holds more than a hundred and sixty real books, films, games and records, each with its own cover artwork, its own labels, and — for the ones that earned it — the lines you kept from them.
@@ -45,7 +45,7 @@ npm run preview
 | `npm run dev` | Vite dev server |
 | `npm run build` | Type-check and build `dist/` |
 | `npm run preview` | Serve the production build locally |
-| `npm test` | Unit tests (970) |
+| `npm test` | Unit tests (995) |
 | `npm run test:coverage` | Unit tests with V8 coverage gates |
 | `npm run test:e2e` | Playwright scenarios (reuses a cached Chromium when available) |
 | `npm run check` | Build + coverage gates |
@@ -57,7 +57,7 @@ npm run preview
 ## Test
 
 ```bash
-npm test           # 970 tests, about 2 minutes (the scene renders every preset and finish)
+npm test           # 995 tests, about 2 minutes (the scene renders every preset and finish)
 npm run test:coverage
 ```
 
@@ -107,7 +107,7 @@ Sixty-five suites run in jsdom through Vitest and Testing Library:
 | `audit-pass4-app.test.tsx` | onboarding, build identity and every documented export button in the running app |
 | `e2e/*.spec.ts` | real-browser smoke, deep links, Russian locale, corrupt storage, offline cache, import and onboarding |
 
-Coverage is measured with V8 and gated in `vite.config.ts` at 95% statements, 95% lines, 90% branches and 90% functions, with tighter floors for `src/lib` (100% functions), `src/components` (100% functions, 85% branches) and `src/data` (100% on every count). The current run reports **96.47% statements, 91.26% branches, 96.17% functions and 98.9% lines**. The only part not exercised is mounting a real `<Canvas>` — the local headless environment has no GPU, so the scene graph is rendered headlessly and the WebGL fallback is tested instead. Playwright smoke tests in `e2e/` exercise the real browser bundle. The headless renderer's WebGL stub returns nothing from `createFramebuffer`, which three then uses as a `WeakMap` key; `scene.test.tsx` hands it a fresh object per call, so the shadows' offscreen pass runs instead of throwing inside `useFrame`.
+Coverage is measured with V8 and gated in `vite.config.ts` at 95% statements, 95% lines, 90% branches and 90% functions, with tighter floors for `src/lib` (100% functions), `src/components` (100% functions, 85% branches) and `src/data` (100% on every count). The current run reports **96.43% statements, 90.75% branches, 96.46% functions and 98.9% lines**. The only part not exercised is mounting a real `<Canvas>` — the local headless environment has no GPU, so the scene graph is rendered headlessly and the WebGL fallback is tested instead. Playwright smoke tests in `e2e/` exercise the real browser bundle. The headless renderer's WebGL stub returns nothing from `createFramebuffer`, which three then uses as a `WeakMap` key; `scene.test.tsx` hands it a fresh object per call, so the shadows' offscreen pass runs instead of throwing inside `useFrame`.
 
 ## The second audit, closed
 
@@ -410,7 +410,7 @@ What followed was the rest of the list, without moving the room off the first sc
 
 ## Delivery
 
-The first screen is quick to arrive: three.js and the room live in a separate chunk that is fetched only when the room opens. Configuration is centralised in `src/config.ts`; every address and limit can be overridden with `VITE_*`. The entry bundle is **329.07 kB (104.55 kB gzip)**; the room chunks total **937.72 kB (245.60 kB gzip)** — `Room3D` 109.14 kB (30.03 kB gzip), `three` 743.41 kB (195.72 kB gzip) and `postprocessing` 85.17 kB (19.85 kB gzip) — and are cached afterwards. The room's data vocabulary lives in `src/room/config.ts`, so the shell — navigation, shelves, settings — never loads three.js. While the room chunk is in flight a shelf-shaped shimmer holds its place; if the chunk fails, an error boundary keeps the archive usable and offers a retry.
+The first screen is quick to arrive: three.js and the room live in a separate chunk that is fetched only when the room opens. Configuration is centralised in `src/config.ts`; every address and limit can be overridden with `VITE_*`. The entry bundle is **329.11 kB (104.56 kB gzip)**; the room chunks total **937.72 kB (245.61 kB gzip)** — `Room3D` 109.14 kB (30.03 kB gzip), `three` 743.41 kB (195.72 kB gzip) and `postprocessing` 85.17 kB (19.86 kB gzip) — and are cached afterwards. The room's data vocabulary lives in `src/room/config.ts`, so the shell — navigation, shelves, settings — never loads three.js. While the room chunk is in flight a shelf-shaped shimmer holds its place; if the chunk fails, an error boundary keeps the archive usable and offers a retry.
 
 On phones the room keeps the cabinet centred, the search field stays a real input, the tag filters and the poster wall scroll horizontally instead of wrapping into walls of chips, and the room area uses `100dvh` so the bottom chips stay reachable. A browser without WebGL gets a readable fallback in the room area and the flat shelves on the Home page.
 
@@ -418,7 +418,16 @@ On phones the room keeps the cabinet centred, the search field stays a real inpu
 
 Memento never downloads books, comics, films or music on its own. In the add/edit form, **Your copy** attaches local files or a direct link to an object: EPUB, PDF, TXT/Markdown, CBZ/ZIP image archives, images, audio and video. Local files stay in this browser's IndexedDB (`memento-media`), are never uploaded and are not included in JSON exports; a direct link is requested only when you open the object.
 
-Open the card and press **Read**, **Watch**, **Listen** or **Open**. The lazy full-screen reader/player works on a phone: EPUB chapters with text size and paper/sepia/dark themes, the browser's PDF viewer, CBZ/image comics with page buttons, arrow keys, swipe and fit modes, a plain text reader, audio/video playlists with previous/next and auto-advance, and a link/download fallback. CBR/RAR and DRM-protected files are not opened; convert them to CBZ or an unprotected file first.
+Open the card and press **Read**, **Watch**, **Listen** or **Open**. The lazy full-screen reader/player works on a phone:
+
+- **EPUB and text** — table of contents, search with highlighted matches, bookmarks, remembered chapter/scroll position, reading time, text size, line height, serif/sans font, narrow/wide measure, justification, paper/sepia/dark themes and left-to-right/right-to-left direction. Markdown files render headings, lists, quotes, code and links safely.
+- **Comics and images** — page grid, page slider, zoom, rotation, fit width/page/original, two-page spread, right-to-left manga mode, auto-advance slideshow, swipe and keyboard shortcuts.
+- **Audio and video** — playlists with previous/next, auto-advance, shuffle, repeat off/all/one, playback speed, volume/mute, ±10-second seek, track filter, remembered playback position, Media Session lock-screen controls and a download link.
+- **PDF** — the browser's viewer, download and open-in-new-tab actions.
+- **Links and other files** — open the link or download the local file.
+- **Everywhere** — fullscreen, a shortcuts panel (`?`), a progress bar and a source picker when an object has several files. Reader settings persist in `memento-reader`; positions and bookmarks persist in `memento-reading`.
+
+CBR/RAR and DRM-protected files are not opened; convert them to CBZ or an unprotected file first.
 
 ## Other screens
 

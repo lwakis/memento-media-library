@@ -22,9 +22,9 @@ Run locally with `npm run budget` after `npm run build`.
 | CLS | 0.00057 |
 | INP events > 50 ms | 0 |
 | 400 kbit/s + 150 ms RTT | LCP 844 ms, load 1538 ms |
-| Entry / room / CSS | 329 / 109 / 134 kB raw (105 / 30 / 27 kB gzip) |
+| Entry / room / CSS | 329 / 109 / 144 kB raw (105 / 30 / 29 kB gzip) |
 | Lazy shell panels | RoomPanel 5.4 + 3.0 CSS, SettingsPage 5.8 + 0.5 CSS, ItemSheet 1.3 kB gzip |
-| Media viewer | 15.8 kB raw / 5.3 kB gzip lazy chunk, loaded only when an object with an attached source is opened |
+| Media viewer | 49.9 kB raw / 14.4 kB gzip lazy chunk, loaded only when an object with an attached source is opened |
 | Post-processing chunk | 19.9 kB gzip; requested only when the room is not lite |
 | three chunk | 191.1 KiB gzip; three.js core plus R3F/drei, whose namespace imports prevent further tree-shaking |
 | Room chunk on `/#/library` | Not requested |

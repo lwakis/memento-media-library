@@ -5,7 +5,7 @@ Memento is a static single-page application. There is no server process: the bro
 ## Context
 
 ```
-Visitor ── browser ── Memento SPA ──┬── localStorage (27 memento-* keys, listed in `src/lib/keys.ts`)
+Visitor ── browser ── Memento SPA ──┬── localStorage (28 memento-* keys, listed in `src/lib/keys.ts`)
                                      ├── IndexedDB `memento-media` (the visitor's own files)
                                      ├── Open Library / Google Books / AniList / TVmaze / Wikipedia / CheapShark / iTunes (JSON)
                                      └── Open Library / Google Books / AniList / TVmaze / Wikipedia / CheapShark / iTunes / TMDB / Unsplash / Cover Art Archive (images)
@@ -55,7 +55,7 @@ The hash address is a *view* of the state: `parseHash()` feeds the filter state 
 - `RoomBoundary` wraps `Room3D`; a failed lazy chunk leaves the flat archive usable and offers a retry.
 - `Room3D` is `memo`ised and receives rounded time (five minutes) so clock ticks do not rebuild the scene. Its textures, small decor and ambient pieces live in `src/room/` so the scene file stays readable.
 - The add/edit/shelf/fill forms are one `SheetModal` component; `App` owns the draft state and passes it down, so typing never reaches the memoised room.
-- `MediaViewer` is a lazy chunk: the shell only loads the reader/player when the visitor opens an object with an attached source. EPUB and CBZ parsing use a small built-in ZIP reader (`src/lib/zip.ts`) and the browser's `DecompressionStream`, so no archive library ships in the shell.
+- `MediaViewer` is a lazy chunk: the shell only loads the reader/player when the visitor opens an object with an attached source. It holds the EPUB/text reader (contents, search, bookmarks, typography, remembered position), the comic/image viewer (page grid, zoom, rotation, spread, manga direction, auto-advance), the audio/video playlist (shuffle, repeat, speed, resume, Media Session) and the PDF/link fallbacks. EPUB and CBZ parsing use a small built-in ZIP reader (`src/lib/zip.ts`) and the browser's `DecompressionStream`, so no archive library ships in the shell. Reader settings live in `memento-reader`; positions and bookmarks live in `memento-reading`.
 - Motion uses CSS keyframes and `usePresence`; there is no animation library.
 
 ## Environments and delivery

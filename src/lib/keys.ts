@@ -32,6 +32,7 @@ export const KEYS = {
   a11y: 'memento-a11y',
   searchHistory: 'memento-search-history',
   reader: 'memento-reader',
+  reading: 'memento-reading',
   snapshot: 'memento-snapshot',
 } as const
 
@@ -62,4 +63,5 @@ export const DATA_KEYS: string[] = [
   KEYS.a11y,
   KEYS.searchHistory,
   KEYS.reader,
+  KEYS.reading,
 ]

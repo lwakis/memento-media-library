@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Item, MediaAttachment } from '../types'
 import { MediaViewer } from '../components/MediaViewer'
 import { putMediaBlob, resetMediaStoreForTests } from '../lib/mediaStore'
 import { KEYS } from '../lib/keys'
+import { readingKey, saveReadingState } from '../lib/reader'
 import { makeItem } from '../test/factories'
 import { makeZip } from '../test/zip'
 
@@ -44,6 +45,19 @@ const epubZip = async () => makeZip([
   { name: 'OEBPS/b.xhtml', data: '<html><body><h1>Two</h1><p>Second chapter</p></body></html>' },
   { name: 'OEBPS/pic.png', data: 'png' },
 ])
+
+function mockScrollMetrics() {
+  const sh = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight')
+  const ch = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
+  Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => 1000 })
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 200 })
+  return () => {
+    if (sh) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', sh)
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollHeight
+    if (ch) Object.defineProperty(HTMLElement.prototype, 'clientHeight', ch)
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientHeight
+  }
+}
 
 describe('the media viewer', () => {
   it('reads a local text file and remembers reader settings', async () => {
@@ -272,5 +286,609 @@ describe('the media viewer', () => {
     renderViewer(itemWith(media, { kind: 'Game' }))
     expect(await screen.findByText(/Some files are not in this browser:/)).toHaveTextContent('gone.txt')
     expect(screen.getByRole('link', { name: /Open/ })).toBeInTheDocument()
+  })
+
+  it('opens the contents panel, follows internal links and turns chapters from the keyboard and a swipe', async () => {
+    const zip = await makeZip([
+      { name: 'META-INF/container.xml', data: '<?xml version="1.0"?><container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>' },
+      { name: 'OEBPS/content.opf', data: '<?xml version="1.0"?><package><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Book</dc:title></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>' },
+      { name: 'OEBPS/nav.xhtml', data: '<html><body><nav epub:type="toc"><ol><li><a href="a.xhtml">First</a></li><li><a href="b.xhtml">Second</a></li></ol></nav></body></html>' },
+      { name: 'OEBPS/a.xhtml', data: '<html><body><h1>One</h1><p><a href="b.xhtml">jump</a></p></body></html>' },
+      { name: 'OEBPS/b.xhtml', data: '<html><body><h1>Two</h1><p>Second chapter</p></body></html>' },
+    ])
+    await putMediaBlob('e1', new Blob([zip]))
+    const media = [attachment({ id: 'e1', name: 'book.epub', mime: 'application/epub+zip', role: 'epub' })]
+    renderViewer(itemWith(media))
+    expect(await screen.findByText('One')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Contents' }))
+    const panel = screen.getByRole('complementary', { name: 'Contents' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Second' }))
+    expect(await screen.findByText('Second chapter')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Contents' }))
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Contents' })).getByRole('button', { name: 'First' }))
+    expect(await screen.findByText('jump')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: 'jump' }))
+    expect(await screen.findByText('Second chapter')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    expect(await screen.findByText('jump')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(await screen.findByText('Second chapter')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Home' })
+    expect(await screen.findByText('jump')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'End' })
+    expect(await screen.findByText('Second chapter')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'PageUp' })
+    expect(await screen.findByText('jump')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'PageDown' })
+    expect(await screen.findByText('Second chapter')).toBeInTheDocument()
+    const reader = document.querySelector('.media-reader-scroll') as HTMLElement
+    fireEvent.touchStart(reader, { touches: [{ clientX: 100 }] })
+    fireEvent.touchEnd(reader, { changedTouches: [{ clientX: 200 }] })
+    expect(await screen.findByText('jump')).toBeInTheDocument()
+    fireEvent.touchStart(reader, { touches: [{ clientX: 200 }] })
+    fireEvent.touchEnd(reader, { changedTouches: [{ clientX: 100 }] })
+    expect(await screen.findByText('Second chapter')).toBeInTheDocument()
+  })
+
+  it('searches inside a book, highlights matches and clears the search', async () => {
+    await putMediaBlob('e1', new Blob([await epubZip()]))
+    const media = [attachment({ id: 'e1', name: 'book.epub', mime: 'application/epub+zip', role: 'epub' })]
+    renderViewer(itemWith(media))
+    expect(await screen.findByText('First chapter')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Search in book' }))
+    const panel = screen.getByRole('complementary', { name: 'Search in book' })
+    const input = within(panel).getByLabelText('Search in book')
+    fireEvent.change(input, { target: { value: 'chapter' } })
+    expect(within(panel).getByText('2 matches')).toBeInTheDocument()
+    fireEvent.click(within(panel).getByText('One'))
+    await waitFor(() => expect(document.querySelectorAll('mark.reader-hit').length).toBeGreaterThan(0))
+    fireEvent.click(screen.getByRole('button', { name: 'Search in book' }))
+    const again = screen.getByRole('complementary', { name: 'Search in book' })
+    fireEvent.change(within(again).getByLabelText('Search in book'), { target: { value: 'zzz' } })
+    expect(within(again).getByText('No matches.')).toBeInTheDocument()
+    fireEvent.click(within(again).getByRole('button', { name: 'Clear search' }))
+    expect(within(again).queryByText('No matches.')).not.toBeInTheDocument()
+    fireEvent.click(within(again).getByRole('button', { name: 'Close panel' }))
+    expect(screen.queryByRole('complementary', { name: 'Search in book' })).not.toBeInTheDocument()
+  })
+
+  it('adds, jumps to and removes bookmarks in a book', async () => {
+    await putMediaBlob('e1', new Blob([await epubZip()]))
+    const media = [attachment({ id: 'e1', name: 'book.epub', mime: 'application/epub+zip', role: 'epub' })]
+    renderViewer(itemWith(media))
+    expect(await screen.findByText('First chapter')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Bookmarks' }))
+    const panel = screen.getByRole('complementary', { name: 'Bookmarks' })
+    expect(within(panel).getByText('No bookmarks yet.')).toBeInTheDocument()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add bookmark' }))
+    expect(within(panel).getByRole('button', { name: 'One' })).toBeInTheDocument()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close panel' }))
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }))
+    expect(await screen.findByText('Second chapter')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Bookmarks' }))
+    const again = screen.getByRole('complementary', { name: 'Bookmarks' })
+    fireEvent.click(within(again).getByRole('button', { name: 'One' }))
+    expect(await screen.findByText('First chapter')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Bookmarks' }))
+    const third = screen.getByRole('complementary', { name: 'Bookmarks' })
+    fireEvent.click(within(third).getByRole('button', { name: 'Remove bookmark One' }))
+    expect(within(third).getByText('No bookmarks yet.')).toBeInTheDocument()
+  })
+
+  it('applies typography settings and remembers them', async () => {
+    await putMediaBlob('t1', new Blob(['Some text to read']))
+    const media = [attachment({ id: 't1', name: 'notes.txt', role: 'text' })]
+    renderViewer(itemWith(media))
+    expect(await screen.findByText('Some text to read')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reader settings' }))
+    const panel = screen.getByRole('complementary', { name: 'Reader settings' })
+    fireEvent.change(within(panel).getByLabelText(/Text size/), { target: { value: '120' } })
+    fireEvent.change(within(panel).getByLabelText(/Line height/), { target: { value: '2' } })
+    fireEvent.change(within(panel).getByLabelText('Font'), { target: { value: 'sans' } })
+    fireEvent.change(within(panel).getByLabelText('Text width'), { target: { value: 'wide' } })
+    fireEvent.click(within(panel).getByLabelText('Justify text'))
+    fireEvent.change(within(panel).getByLabelText('Reading direction'), { target: { value: 'rtl' } })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Dark' }))
+    expect(JSON.parse(localStorage.getItem(KEYS.reader) || '{}')).toMatchObject({
+      size: 120, lineHeight: 2, font: 'sans', width: 'wide', justify: true, direction: 'rtl', theme: 'dark',
+    })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close panel' }))
+    expect(screen.queryByRole('complementary', { name: 'Reader settings' })).not.toBeInTheDocument()
+  })
+
+  it('renders markdown, searches text, reports scroll progress and restores the position', async () => {
+    const restore = mockScrollMetrics()
+    try {
+      await putMediaBlob('t1', new Blob(['# Heading\n\nSome **bold** text and more text.']))
+      const media = [attachment({ id: 't1', name: 'notes.md', mime: 'text/markdown', role: 'text' })]
+      const onProgress = vi.fn()
+      const first = renderViewer(itemWith(media), onProgress)
+      expect(await screen.findByRole('heading', { name: 'Heading' })).toBeInTheDocument()
+      expect(screen.getByText('bold').tagName).toBe('STRONG')
+      expect(screen.getByText(/Reading time/)).toBeInTheDocument()
+      const scroller = document.querySelector('.media-reader-scroll') as HTMLElement
+      scroller.scrollTop = 400
+      fireEvent.scroll(scroller)
+      expect(onProgress).toHaveBeenCalledWith(50)
+      expect(JSON.parse(localStorage.getItem(KEYS.reading) || '{}')['i1:t1'].scroll).toBe(0.5)
+      fireEvent.click(screen.getByRole('button', { name: 'Search in text' }))
+      const panel = screen.getByRole('complementary', { name: 'Search in text' })
+      fireEvent.change(within(panel).getByLabelText('Search in text'), { target: { value: 'text' } })
+      expect(within(panel).getByText('2 matches')).toBeInTheDocument()
+      fireEvent.click(within(panel).getAllByRole('button', { name: /text/ })[0])
+      await waitFor(() => expect(document.querySelectorAll('mark.reader-hit').length).toBeGreaterThan(0))
+      scroller.scrollTop = 400
+      fireEvent.scroll(scroller)
+      first.unmount()
+      renderViewer(itemWith(media))
+      expect(await screen.findByRole('heading', { name: 'Heading' })).toBeInTheDocument()
+      await waitFor(() => expect((document.querySelector('.media-reader-scroll') as HTMLElement).scrollTop).toBe(400))
+    } finally {
+      restore()
+    }
+  })
+
+  it('offers comic page grid, slider, zoom, rotation, spread, direction and auto-advance', async () => {
+    await putMediaBlob('p1', new Blob(['one']))
+    await putMediaBlob('p2', new Blob(['two']))
+    await putMediaBlob('p3', new Blob(['three']))
+    const media = [
+      attachment({ id: 'p1', name: '1.png', mime: 'image/png', role: 'image' }),
+      attachment({ id: 'p2', name: '2.png', mime: 'image/png', role: 'image' }),
+      attachment({ id: 'p3', name: '3.png', mime: 'image/png', role: 'image' }),
+    ]
+    renderViewer(itemWith(media, { kind: 'Comic' }))
+    expect(await screen.findByRole('img', { name: /Dune — 1.png/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Pages' }))
+    const panel = screen.getByRole('complementary', { name: 'Pages' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Page 2' }))
+    expect(await screen.findByRole('img', { name: /Dune — 2.png/ })).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('slider', { name: 'Page' }), { target: { value: '3' } })
+    expect(await screen.findByRole('img', { name: /Dune — 3.png/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    expect(screen.getByRole('button', { name: 'Reset zoom' })).toHaveTextContent('125%')
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
+    expect(screen.getByRole('button', { name: 'Reset zoom' })).toHaveTextContent('100%')
+    fireEvent.click(screen.getByRole('button', { name: 'Rotate' }))
+    expect(screen.getByRole('img', { name: /Dune — 3.png/ })).toHaveStyle({ transform: 'rotate(90deg) scale(1)' })
+    fireEvent.click(screen.getByRole('button', { name: 'Reader settings' }))
+    const settings = screen.getByRole('complementary', { name: 'Reader settings' })
+    fireEvent.change(within(settings).getByLabelText('Page fit'), { target: { value: 'original' } })
+    fireEvent.click(within(settings).getByLabelText('Two-page spread'))
+    fireEvent.change(within(settings).getByLabelText('Reading direction'), { target: { value: 'rtl' } })
+    fireEvent.change(within(settings).getByLabelText('Auto-advance'), { target: { value: '3' } })
+    fireEvent.click(within(settings).getByRole('button', { name: 'Close panel' }))
+    expect(screen.getByRole('button', { name: 'Original size' })).toBeInTheDocument()
+    expect(document.querySelector('.media-comic')).toHaveClass('spread', 'dir-rtl', 'fit-original')
+    expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute('download', '3.png')
+    fireEvent.change(screen.getByRole('slider', { name: 'Page' }), { target: { value: '1' } })
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+      act(() => { vi.advanceTimersByTime(3000) })
+      expect(screen.getByRole('img', { name: /Dune — 3.png/ })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('controls the player: play, seek, speed, volume, repeat, shuffle, filter and keyboard', async () => {
+    const play = vi.fn().mockResolvedValue(undefined)
+    const pause = vi.fn()
+    Object.defineProperty(HTMLMediaElement.prototype, 'play', { configurable: true, value: play })
+    Object.defineProperty(HTMLMediaElement.prototype, 'pause', { configurable: true, value: pause })
+    const setActionHandler = vi.fn()
+    Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: { metadata: null, setActionHandler } })
+    vi.stubGlobal('MediaMetadata', class { constructor(public init: unknown) {} })
+    try {
+      for (let i = 1; i <= 6; i += 1) await putMediaBlob(`a${i}`, new Blob([`track ${i}`]))
+      const media = Array.from({ length: 6 }, (_, i) => attachment({ id: `a${i + 1}`, name: `0${i + 1}.mp3`, mime: 'audio/mpeg', role: 'audio' }))
+      renderViewer(itemWith(media, { kind: 'Music Album' }))
+      expect(await screen.findAllByText('01.mp3')).not.toHaveLength(0)
+      const player = document.querySelector('audio') as HTMLAudioElement
+      Object.defineProperty(player, 'duration', { configurable: true, value: 100 })
+      Object.defineProperty(player, 'currentTime', { configurable: true, writable: true, value: 20 })
+      Object.defineProperty(player, 'paused', { configurable: true, value: true })
+      fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+      expect(play).toHaveBeenCalled()
+      fireEvent(player, new Event('play'))
+      Object.defineProperty(player, 'paused', { configurable: true, value: false })
+      fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+      expect(pause).toHaveBeenCalled()
+      Object.defineProperty(player, 'paused', { configurable: true, value: true })
+      fireEvent.click(screen.getByRole('button', { name: 'Forward 10 seconds' }))
+      expect(player.currentTime).toBe(30)
+      fireEvent.click(screen.getByRole('button', { name: 'Back 10 seconds' }))
+      expect(player.currentTime).toBe(20)
+      fireEvent.change(screen.getByLabelText('Playback speed'), { target: { value: '1.5' } })
+      expect(player.playbackRate).toBe(1.5)
+      fireEvent.change(screen.getByLabelText('Sound volume'), { target: { value: '0.5' } })
+      expect(player.volume).toBe(0.5)
+      fireEvent.click(screen.getByRole('button', { name: 'Mute' }))
+      expect(player.muted).toBe(true)
+      fireEvent.click(screen.getByRole('button', { name: 'Unmute' }))
+      expect(player.muted).toBe(false)
+      fireEvent.click(screen.getByRole('button', { name: 'Repeat off' }))
+      expect(screen.getByRole('button', { name: 'Repeat all' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Repeat all' }))
+      expect(screen.getByRole('button', { name: 'Repeat one' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Repeat one' }))
+      expect(screen.getByRole('button', { name: 'Repeat off' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Shuffle' }))
+      expect(screen.getByRole('button', { name: 'Shuffle' })).toHaveAttribute('aria-pressed', 'true')
+      const filter = screen.getByLabelText('Filter tracks')
+      fireEvent.change(filter, { target: { value: '06' } })
+      expect(screen.getByRole('button', { name: '06.mp3' })).toBeInTheDocument()
+      fireEvent.change(filter, { target: { value: 'zzz' } })
+      expect(screen.getByText('No tracks match.')).toBeInTheDocument()
+      fireEvent.keyDown(window, { key: ' ' })
+      expect(play).toHaveBeenCalled()
+      fireEvent.keyDown(window, { key: 'ArrowRight' })
+      expect(player.currentTime).toBe(30)
+      fireEvent.keyDown(window, { key: 'm' })
+      expect(player.muted).toBe(true)
+      fireEvent.keyDown(window, { key: 'n' })
+      fireEvent.keyDown(window, { key: 'p' })
+      expect(setActionHandler).toHaveBeenCalledWith('play', expect.any(Function))
+      expect(setActionHandler).toHaveBeenCalledWith('nexttrack', expect.any(Function))
+    } finally {
+      delete (navigator as unknown as { mediaSession?: unknown }).mediaSession
+    }
+  })
+
+  it('resumes a track, starts it over and keeps the saved time', async () => {
+    await putMediaBlob('a1', new Blob(['one']))
+    saveReadingState(readingKey('i1', 'a1'), { time: 30 })
+    const media = [attachment({ id: 'a1', name: '01.mp3', mime: 'audio/mpeg', role: 'audio' })]
+    renderViewer(itemWith(media, { kind: 'Music Album' }))
+    expect(await screen.findAllByText('01.mp3')).not.toHaveLength(0)
+    const player = document.querySelector('audio') as HTMLAudioElement
+    Object.defineProperty(player, 'duration', { configurable: true, value: 100 })
+    Object.defineProperty(player, 'currentTime', { configurable: true, writable: true, value: 0 })
+    fireEvent(player, new Event('loadedmetadata'))
+    expect(player.currentTime).toBe(30)
+    expect(screen.getByRole('button', { name: 'Start over' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    expect(player.currentTime).toBe(0)
+    expect(screen.queryByRole('button', { name: 'Start over' })).not.toBeInTheDocument()
+  })
+
+  it('toggles fullscreen and opens the shortcuts panel from the keyboard', async () => {
+    const requestFullscreen = vi.fn().mockResolvedValue(undefined)
+    const exitFullscreen = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: requestFullscreen })
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exitFullscreen })
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null })
+    try {
+      await putMediaBlob('t1', new Blob(['Hello']))
+      const media = [attachment({ id: 't1', name: 'notes.txt', role: 'text' })]
+      renderViewer(itemWith(media))
+      expect(await screen.findByText('Hello')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }))
+      expect(requestFullscreen).toHaveBeenCalled()
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: document.querySelector('.media-viewer') })
+      fireEvent(document, new Event('fullscreenchange'))
+      expect(screen.getByRole('button', { name: 'Exit fullscreen' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Exit fullscreen' }))
+      expect(exitFullscreen).toHaveBeenCalled()
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null })
+      fireEvent(document, new Event('fullscreenchange'))
+      fireEvent.keyDown(window, { key: '?' })
+      expect(screen.getByRole('complementary', { name: 'Reader shortcuts' })).toBeInTheDocument()
+      fireEvent.keyDown(window, { key: '?' })
+      expect(screen.queryByRole('complementary', { name: 'Reader shortcuts' })).not.toBeInTheDocument()
+      fireEvent.keyDown(window, { key: 'f' })
+      expect(requestFullscreen).toHaveBeenCalledTimes(2)
+    } finally {
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).requestFullscreen
+      delete (document as unknown as Record<string, unknown>).exitFullscreen
+      delete (document as unknown as Record<string, unknown>).fullscreenElement
+    }
+  })
+
+  it('offers a download for a PDF and keeps the browser viewer', async () => {
+    await putMediaBlob('d1', new Blob(['%PDF-1.4']))
+    const media = [attachment({ id: 'd1', name: 'paper.pdf', mime: 'application/pdf', role: 'pdf' })]
+    renderViewer(itemWith(media))
+    expect(await screen.findByTitle('paper.pdf')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute('download', 'paper.pdf')
+    expect(screen.getByRole('link', { name: 'Download file' })).toHaveAttribute('download', 'paper.pdf')
+  })
+
+  it('covers EPUB scrolling, anchors, panel toggles and the shortcuts button', async () => {
+    const restore = mockScrollMetrics()
+    try {
+      const zip = await makeZip([
+        { name: 'META-INF/container.xml', data: '<?xml version="1.0"?><container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>' },
+        { name: 'OEBPS/content.opf', data: '<?xml version="1.0"?><package><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Book</dc:title></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>' },
+        { name: 'OEBPS/a.xhtml', data: '<html><body><h1>One</h1><p id="top">Text <a href="#top">anchor</a> <a href="missing.xhtml">missing</a></p></body></html>' },
+      ])
+      await putMediaBlob('e1', new Blob([zip]))
+      const media = [attachment({ id: 'e1', name: 'book.epub', mime: 'application/epub+zip', role: 'epub' })]
+      renderViewer(itemWith(media))
+      expect(await screen.findByText('anchor')).toBeInTheDocument()
+      const scroller = document.querySelector('.media-reader-scroll') as HTMLElement
+      scroller.scrollTop = 400
+      fireEvent.scroll(scroller)
+      expect(JSON.parse(localStorage.getItem(KEYS.reading) || '{}')['i1:e1'].scroll).toBe(0.5)
+      fireEvent.click(screen.getByRole('button', { name: 'Contents' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Contents' }))
+      expect(screen.queryByRole('complementary', { name: 'Contents' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Contents' }))
+      const panel = screen.getByRole('complementary', { name: 'Contents' })
+      fireEvent.click(within(panel).getByRole('button', { name: 'One' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Contents' }))
+      fireEvent.click(within(screen.getByRole('complementary', { name: 'Contents' })).getByRole('button', { name: 'Close panel' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Reader shortcuts' }))
+      const shortcuts = screen.getByRole('complementary', { name: 'Reader shortcuts' })
+      expect(within(shortcuts).getAllByText('Previous / Next').length).toBeGreaterThan(0)
+      fireEvent.click(within(shortcuts).getByRole('button', { name: 'Close panel' }))
+      fireEvent.click(screen.getByText('Text'))
+      fireEvent.click(screen.getByRole('link', { name: 'anchor' }))
+      fireEvent.click(screen.getByRole('link', { name: 'missing' }))
+      const reader = document.querySelector('.media-reader-scroll') as HTMLElement
+      fireEvent.touchEnd(reader, { changedTouches: [{ clientX: 100 }] })
+      fireEvent.click(screen.getByRole('button', { name: 'Reader settings' }))
+      const settings = screen.getByRole('complementary', { name: 'Reader settings' })
+      fireEvent.change(within(settings).getByLabelText('Reading direction'), { target: { value: 'rtl' } })
+      fireEvent.click(within(settings).getByRole('button', { name: 'Close panel' }))
+      fireEvent.touchStart(reader, { touches: [{ clientX: 100 }] })
+      fireEvent.touchEnd(reader, { changedTouches: [{ clientX: 200 }] })
+      fireEvent.touchStart(reader, { touches: [{ clientX: 200 }] })
+      fireEvent.touchEnd(reader, { changedTouches: [{ clientX: 100 }] })
+      fireEvent.keyDown(window, { key: 'ArrowLeft' })
+      fireEvent.keyDown(window, { key: 'ArrowRight' })
+    } finally {
+      restore()
+    }
+  })
+
+  it('covers text bookmarks, search clearing, broken text and a missing media list', async () => {
+    const restore = mockScrollMetrics()
+    try {
+      await putMediaBlob('t1', new Blob(['Some text to search']))
+      const media = [attachment({ id: 't1', name: 'notes.txt', role: 'text' })]
+      const first = renderViewer(itemWith(media))
+      expect(await screen.findByText('Some text to search')).toBeInTheDocument()
+      const scroller = document.querySelector('.media-reader-scroll') as HTMLElement
+      scroller.scrollTop = 400
+      fireEvent.scroll(scroller)
+      fireEvent.click(screen.getByRole('button', { name: 'Bookmarks' }))
+      const bookmarks = screen.getByRole('complementary', { name: 'Bookmarks' })
+      fireEvent.click(within(bookmarks).getByRole('button', { name: 'Add bookmark' }))
+      expect(within(bookmarks).getByRole('button', { name: 'Text · 50%' })).toBeInTheDocument()
+      fireEvent.click(within(bookmarks).getByRole('button', { name: 'Text · 50%' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Bookmarks' }))
+      const again = screen.getByRole('complementary', { name: 'Bookmarks' })
+      fireEvent.click(within(again).getByRole('button', { name: /Remove bookmark/ }))
+      expect(within(again).getByText('No bookmarks yet.')).toBeInTheDocument()
+      fireEvent.click(within(again).getByRole('button', { name: 'Close panel' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Search in text' }))
+      const search = screen.getByRole('complementary', { name: 'Search in text' })
+      const input = within(search).getByLabelText('Search in text')
+      fireEvent.change(input, { target: { value: 'text' } })
+      fireEvent.change(input, { target: { value: '' } })
+      fireEvent.click(within(search).getByRole('button', { name: 'Close panel' }))
+      first.unmount()
+
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')))
+      const remote = [attachment({ id: 'r1', name: 'remote.txt', role: 'text', storage: 'url', url: 'https://example.com/remote.txt' })]
+      const second = renderViewer(itemWith(remote))
+      expect(await screen.findByRole('alert')).toHaveTextContent('network down')
+      second.unmount()
+      vi.unstubAllGlobals()
+
+      await putMediaBlob('bad', new Blob(['not a zip']))
+      const broken = [attachment({ id: 'bad', name: 'broken.cbz', role: 'comic' })]
+      const third = renderViewer(itemWith(broken))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Not a ZIP archive')
+      third.unmount()
+
+      renderViewer(makeItem({ id: 'i1', title: 'Dune' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('No readable source is attached to this object.')
+    } finally {
+      restore()
+    }
+  })
+
+  it('covers comic keyboard shortcuts, bookmarks, RTL swipes and the end of auto-advance', async () => {
+    await putMediaBlob('p1', new Blob(['one']))
+    await putMediaBlob('p2', new Blob(['two']))
+    await putMediaBlob('p3', new Blob(['three']))
+    const media = [
+      attachment({ id: 'p1', name: '1.png', mime: 'image/png', role: 'image' }),
+      attachment({ id: 'p2', name: '2.png', mime: 'image/png', role: 'image' }),
+      attachment({ id: 'p3', name: '3.png', mime: 'image/png', role: 'image' }),
+    ]
+    renderViewer(itemWith(media, { kind: 'Comic' }))
+    expect(await screen.findByRole('img', { name: /Dune — 1.png/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reset zoom' }))
+    expect(screen.getByRole('button', { name: 'Reset zoom' })).toHaveTextContent('100%')
+    fireEvent.keyDown(window, { key: '+' })
+    expect(screen.getByRole('button', { name: 'Reset zoom' })).toHaveTextContent('125%')
+    fireEvent.keyDown(window, { key: '-' })
+    fireEvent.keyDown(window, { key: 'r' })
+    expect(screen.getByRole('img', { name: /Dune — 1.png/ })).toHaveStyle({ transform: 'rotate(90deg) scale(1)' })
+    fireEvent.keyDown(window, { key: 'PageDown' })
+    expect(await screen.findByRole('img', { name: /Dune — 2.png/ })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'PageUp' })
+    expect(await screen.findByRole('img', { name: /Dune — 1.png/ })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'End' })
+    expect(await screen.findByRole('img', { name: /Dune — 3.png/ })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Home' })
+    expect(await screen.findByRole('img', { name: /Dune — 1.png/ })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: ' ' })
+    expect(await screen.findByRole('img', { name: /Dune — 2.png/ })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    expect(await screen.findByRole('img', { name: /Dune — 1.png/ })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(await screen.findByRole('img', { name: /Dune — 2.png/ })).toBeInTheDocument()
+    const comic = document.querySelector('.media-comic') as HTMLElement
+    fireEvent.touchEnd(comic, { changedTouches: [{ clientX: 100 }] })
+    fireEvent.click(screen.getByRole('button', { name: 'Bookmarks' }))
+    const bookmarks = screen.getByRole('complementary', { name: 'Bookmarks' })
+    fireEvent.click(within(bookmarks).getByRole('button', { name: 'Add bookmark' }))
+    expect(within(bookmarks).getByRole('button', { name: 'Page 2' })).toBeInTheDocument()
+    fireEvent.click(within(bookmarks).getByRole('button', { name: 'Page 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bookmarks' }))
+    const again = screen.getByRole('complementary', { name: 'Bookmarks' })
+    fireEvent.click(within(again).getByRole('button', { name: /Remove bookmark/ }))
+    fireEvent.click(within(again).getByRole('button', { name: 'Close panel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reader settings' }))
+    const settings = screen.getByRole('complementary', { name: 'Reader settings' })
+    fireEvent.change(within(settings).getByLabelText('Reading direction'), { target: { value: 'rtl' } })
+    fireEvent.change(within(settings).getByLabelText('Auto-advance'), { target: { value: '3' } })
+    fireEvent.click(within(settings).getByRole('button', { name: 'Close panel' }))
+    fireEvent.change(screen.getByRole('slider', { name: 'Page' }), { target: { value: '1' } })
+    fireEvent.touchStart(comic, { touches: [{ clientX: 100 }] })
+    fireEvent.touchEnd(comic, { changedTouches: [{ clientX: 200 }] })
+    expect(await screen.findByRole('img', { name: /Dune — 2.png/ })).toBeInTheDocument()
+    fireEvent.touchStart(comic, { touches: [{ clientX: 200 }] })
+    fireEvent.touchEnd(comic, { changedTouches: [{ clientX: 100 }] })
+    expect(await screen.findByRole('img', { name: /Dune — 1.png/ })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    expect(await screen.findByRole('img', { name: /Dune — 2.png/ })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(await screen.findByRole('img', { name: /Dune — 1.png/ })).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('slider', { name: 'Page' }), { target: { value: '1' } })
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+      act(() => { vi.advanceTimersByTime(3000) })
+      expect(screen.getByRole('img', { name: /Dune — 2.png/ })).toBeInTheDocument()
+      act(() => { vi.advanceTimersByTime(3000) })
+      expect(screen.getByRole('img', { name: /Dune — 3.png/ })).toBeInTheDocument()
+      act(() => { vi.advanceTimersByTime(3000) })
+      expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('covers player time updates, repeat, shuffle, media session handlers and video events', async () => {
+    const play = vi.fn().mockRejectedValue(new Error('blocked'))
+    const pause = vi.fn()
+    Object.defineProperty(HTMLMediaElement.prototype, 'play', { configurable: true, value: play })
+    Object.defineProperty(HTMLMediaElement.prototype, 'pause', { configurable: true, value: pause })
+    const handlers: Record<string, (() => void) | null> = {}
+    const setActionHandler = vi.fn((action: string, handler: (() => void) | null) => { handlers[action] = handler })
+    Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: { metadata: null, setActionHandler } })
+    vi.stubGlobal('MediaMetadata', class { constructor(public init: unknown) {} })
+    try {
+      await putMediaBlob('a1', new Blob(['one']))
+      await putMediaBlob('a2', new Blob(['two']))
+      const media = [
+        attachment({ id: 'a1', name: '01.mp3', mime: 'audio/mpeg', role: 'audio' }),
+        attachment({ id: 'a2', name: '02.mp3', mime: 'audio/mpeg', role: 'audio' }),
+      ]
+      const view = renderViewer(itemWith(media, { kind: 'Music Album' }))
+      expect(await screen.findAllByText('01.mp3')).not.toHaveLength(0)
+      const setup = (element: HTMLAudioElement, time = 12) => {
+        Object.defineProperty(element, 'duration', { configurable: true, value: 100 })
+        Object.defineProperty(element, 'currentTime', { configurable: true, writable: true, value: time })
+        Object.defineProperty(element, 'paused', { configurable: true, value: true })
+      }
+      const player = document.querySelector('audio') as HTMLAudioElement
+      setup(player)
+      fireEvent(player, new Event('timeupdate'))
+      expect(JSON.parse(localStorage.getItem(KEYS.reading) || '{}')['i1:a1'].time).toBe(12)
+      fireEvent(player, new Event('pause'))
+      fireEvent(player, new Event('loadedmetadata'))
+      fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+      await Promise.resolve()
+      fireEvent(player, new Event('play'))
+      fireEvent.click(screen.getByRole('button', { name: 'Mute' }))
+      fireEvent.change(screen.getByLabelText('Sound volume'), { target: { value: '0.5' } })
+      expect(player.muted).toBe(false)
+      handlers.play?.()
+      await Promise.resolve()
+      handlers.pause?.()
+      handlers.previoustrack?.()
+      handlers.nexttrack?.()
+      fireEvent.click(screen.getByRole('button', { name: 'Shuffle' }))
+      handlers.nexttrack?.()
+      fireEvent.click(screen.getByRole('button', { name: 'Repeat off' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Repeat all' }))
+      expect(screen.getByRole('button', { name: 'Repeat one' })).toBeInTheDocument()
+      const current = document.querySelector('audio') as HTMLAudioElement
+      setup(current)
+      fireEvent(current, new Event('ended'))
+      await Promise.resolve()
+      expect(current.currentTime).toBe(0)
+      fireEvent.click(screen.getByRole('button', { name: 'Repeat one' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Repeat off' }))
+      fireEvent.click(screen.getByRole('button', { name: /Next/ }))
+      const last = document.querySelector('audio') as HTMLAudioElement
+      setup(last)
+      fireEvent(last, new Event('ended'))
+      await waitFor(() => expect(document.querySelector('.media-now-playing b')).toHaveTextContent('01.mp3'))
+      const shuffled = document.querySelector('audio') as HTMLAudioElement
+      setup(shuffled)
+      fireEvent(shuffled, new Event('ended'))
+      fireEvent.click(screen.getByRole('button', { name: 'Repeat all' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Repeat one' }))
+      fireEvent.click(screen.getByRole('button', { name: /Next/ }))
+      const finalTrack = document.querySelector('audio') as HTMLAudioElement
+      setup(finalTrack)
+      fireEvent(finalTrack, new Event('ended'))
+      fireEvent.keyDown(window, { key: 'ArrowLeft' })
+      fireEvent.keyDown(window, { key: 'n' })
+      fireEvent.keyDown(window, { key: 'p' })
+      view.unmount()
+
+      await putMediaBlob('v1', new Blob(['one']))
+      const video = [attachment({ id: 'v1', name: 'film.mp4', mime: 'video/mp4', role: 'video' })]
+      const second = renderViewer(itemWith(video, { kind: 'Movie' }))
+      expect(await screen.findAllByText('film.mp4')).not.toHaveLength(0)
+      const element = document.querySelector('video') as HTMLVideoElement
+      fireEvent(element, new Event('play'))
+      fireEvent(element, new Event('pause'))
+      second.unmount()
+
+      await putMediaBlob('s1', new Blob(['solo']))
+      const solo = [attachment({ id: 's1', name: 'solo.mp3', mime: 'audio/mpeg', role: 'audio' })]
+      const third = renderViewer(itemWith(solo, { kind: 'Music Album' }))
+      expect(await screen.findAllByText('solo.mp3')).not.toHaveLength(0)
+      fireEvent.click(screen.getByRole('button', { name: 'Shuffle' }))
+      fireEvent.keyDown(window, { key: 'n' })
+      third.unmount()
+    } finally {
+      delete (navigator as unknown as { mediaSession?: unknown }).mediaSession
+    }
+  })
+
+  it('covers rejected fullscreen requests, the shortcuts button and a PDF source picker', async () => {
+    const requestFullscreen = vi.fn().mockRejectedValue(new Error('no fullscreen'))
+    const exitFullscreen = vi.fn().mockRejectedValue(new Error('no exit'))
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: requestFullscreen })
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exitFullscreen })
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null })
+    try {
+      await putMediaBlob('d1', new Blob(['%PDF-1.4']))
+      await putMediaBlob('d2', new Blob(['%PDF-1.7']))
+      const media = [
+        attachment({ id: 'd1', name: 'one.pdf', mime: 'application/pdf', role: 'pdf' }),
+        attachment({ id: 'd2', name: 'two.pdf', mime: 'application/pdf', role: 'pdf' }),
+      ]
+      renderViewer(itemWith(media))
+      expect(await screen.findByTitle('one.pdf')).toBeInTheDocument()
+      fireEvent.change(screen.getByLabelText('Source'), { target: { value: 'd2' } })
+      expect(await screen.findByTitle('two.pdf')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }))
+      await Promise.resolve()
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: document.querySelector('.media-viewer') })
+      fireEvent(document, new Event('fullscreenchange'))
+      fireEvent.click(screen.getByRole('button', { name: 'Exit fullscreen' }))
+      await Promise.resolve()
+      fireEvent.click(screen.getByRole('button', { name: 'Reader shortcuts' }))
+      const panel = screen.getByRole('complementary', { name: 'Reader shortcuts' })
+      fireEvent.click(within(panel).getByRole('button', { name: 'Close panel' }))
+      expect(screen.queryByRole('complementary', { name: 'Reader shortcuts' })).not.toBeInTheDocument()
+    } finally {
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).requestFullscreen
+      delete (document as unknown as Record<string, unknown>).exitFullscreen
+      delete (document as unknown as Record<string, unknown>).fullscreenElement
+    }
   })
 })

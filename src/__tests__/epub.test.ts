@@ -90,6 +90,47 @@ describe('the EPUB reader', () => {
     ]))).rejects.toThrow('This EPUB has no readable chapters')
   })
 
+
+  it('reads an EPUB3 navigation document and rewrites internal links', async () => {
+    stubBlobs()
+    const zip = await makeZip([
+      { name: 'META-INF/container.xml', data: container() },
+      { name: 'OEBPS/content.opf', data: opf('<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ch1" href="chapters/ch1.xhtml" media-type="application/xhtml+xml"/><item id="ch2" href="chapters/ch2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="ch1"/><itemref idref="ch2"/></spine>') },
+      { name: 'OEBPS/nav.xhtml', data: '<html><body><nav epub:type="toc"><ol><li><a href="chapters/ch1.xhtml">One</a></li><li><a href="chapters/ch2.xhtml#start">Two</a></li></ol></nav></body></html>' },
+      { name: 'OEBPS/chapters/ch1.xhtml', data: chapter('<h1>One</h1><p><a href="ch2.xhtml">next</a></p>') },
+      { name: 'OEBPS/chapters/ch2.xhtml', data: chapter('<h1>Two</h1><p>End</p>') },
+    ])
+    const book = await parseEpub(zip)
+    expect(book.toc).toEqual([{ title: 'One', chapterIndex: 0 }, { title: 'Two', chapterIndex: 1 }])
+    expect(book.chapters[0].path).toBe('OEBPS/chapters/ch1.xhtml')
+    expect(book.chapters[0].html).toContain('data-epub-target="OEBPS/chapters/ch2.xhtml"')
+    expect(book.chapters[0].html).toContain('href="#"')
+  })
+
+  it('falls back to an EPUB2 NCX table of contents', async () => {
+    stubBlobs()
+    const zip = await makeZip([
+      { name: 'META-INF/container.xml', data: container() },
+      { name: 'OEBPS/content.opf', data: opf('<manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/><item id="ch2" href="ch2.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="ch1"/><itemref idref="ch2"/></spine>') },
+      { name: 'OEBPS/toc.ncx', data: '<ncx><navMap><navPoint id="p1"><navLabel><text>First</text></navLabel><content src="ch1.xhtml"/></navPoint><navPoint id="p2"><navLabel><text>Second</text></navLabel><content src="ch2.xhtml#top"/></navPoint></navMap></ncx>' },
+      { name: 'OEBPS/ch1.xhtml', data: chapter('<p>One</p>') },
+      { name: 'OEBPS/ch2.xhtml', data: chapter('<p>Two</p>') },
+    ])
+    const book = await parseEpub(zip)
+    expect(book.toc).toEqual([{ title: 'First', chapterIndex: 0 }, { title: 'Second', chapterIndex: 1 }])
+  })
+
+  it('falls back to chapter titles when no table of contents exists', async () => {
+    stubBlobs()
+    const zip = await makeZip([
+      { name: 'META-INF/container.xml', data: container() },
+      { name: 'OEBPS/content.opf', data: opf('<manifest><item id="ch" href="ch.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="ch"/></spine>') },
+      { name: 'OEBPS/ch.xhtml', data: chapter('<h1>Only</h1><p>Text</p>') },
+    ])
+    const book = await parseEpub(zip)
+    expect(book.toc).toEqual([{ title: 'Only', chapterIndex: 0 }])
+  })
+
   it('revokes images it already made when a later chapter fails', async () => {
     const create = vi.fn()
       .mockReturnValueOnce('blob:first')

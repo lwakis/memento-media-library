@@ -14,13 +14,13 @@ Network lookups happen only when you ask for a cover or run a lookup. Offline, t
 
 ## What stays in the browser
 
-The archive uses `memento-*` keys in `localStorage`: items, shelves, room, settings, language, text scale, reader settings, saved views, trash, snapshots, cache entries and first-run flags. The complete list is in [data-model.md](data-model.md). The service worker caches the application shell and covers already viewed in Cache Storage.
+The archive uses `memento-*` keys in `localStorage`: items, shelves, room, settings, language, text scale, reader settings, reading positions and bookmarks, saved views, trash, snapshots, cache entries and first-run flags. The complete list is in [data-model.md](data-model.md). The service worker caches the application shell and covers already viewed in Cache Storage.
 
 Your own books, comics, films and music are different: local files are stored as blobs in this browser's IndexedDB database `memento-media`, never uploaded and never cached by the service worker. JSON exports carry their names and direct links, not the files. A direct link you attach is requested only when you open that object; Memento never downloads media on its own.
 
 ## How to remove it
 
-- **Settings → Starting over → Clear local data** removes items, shelves, room, settings, language, reader settings, saved views, trash, snapshots, cache entries, schema stamp and every local media file in IndexedDB. It offers an export inside the confirmation and keeps three restore snapshots until you confirm.
+- **Settings → Starting over → Clear local data** removes items, shelves, room, settings, language, reader settings, reading positions and bookmarks, saved views, trash, snapshots, cache entries, schema stamp and every local media file in IndexedDB. It offers an export inside the confirmation and keeps three restore snapshots until you confirm.
 - **Clear Recently removed** empties the 30-day tray; Undo is offered for 12 seconds.
 - To remove the cached application shell, unregister the service worker in your browser's developer tools and clear site data.
 

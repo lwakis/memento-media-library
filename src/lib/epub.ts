@@ -1,8 +1,9 @@
 import { mimeForName } from './media'
 import { readZip } from './zip'
 
-export type EpubChapter = { id: string; title: string; html: string }
-export type EpubBook = { title: string; author: string; chapters: EpubChapter[]; urls: string[] }
+export type EpubChapter = { id: string; title: string; html: string; path: string }
+export type EpubTocEntry = { title: string; chapterIndex: number }
+export type EpubBook = { title: string; author: string; chapters: EpubChapter[]; toc: EpubTocEntry[]; urls: string[] }
 
 function decodeText(data: Uint8Array): string {
   return new TextDecoder().decode(data)
@@ -55,6 +56,10 @@ function isHtmlItem(href: string, mediaType: string): boolean {
   return mediaType.toLowerCase().includes('html') || /\.x?html?$/i.test(href)
 }
 
+function isExternalHref(href: string): boolean {
+  return /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//')
+}
+
 export function sanitizeEpubHtml(
   html: string,
   chapterPath: string,
@@ -72,8 +77,16 @@ export function sanitizeEpubHtml(
     }
   })
   doc.querySelectorAll('a[href]').forEach((node) => {
-    const href = (node.getAttribute('href') || '').trim().toLowerCase()
-    if (href.startsWith('javascript:')) node.removeAttribute('href')
+    const raw = (node.getAttribute('href') || '').trim()
+    const href = raw.toLowerCase()
+    if (href.startsWith('javascript:')) {
+      node.removeAttribute('href')
+      return
+    }
+    if (!raw || raw.startsWith('#') || isExternalHref(raw)) return
+    const target = resolveZipPath(chapterPath, raw)
+    node.setAttribute('data-epub-target', target)
+    node.setAttribute('href', '#')
   })
   doc.querySelectorAll('img[src]').forEach((node) => {
     const src = node.getAttribute('src') || ''
@@ -92,6 +105,47 @@ export function sanitizeEpubHtml(
   return { html: doc.body ? doc.body.innerHTML : '', title }
 }
 
+function chapterIndexFor(chapters: EpubChapter[], path: string): number {
+  const clean = path.replace(/^\.\//, '').toLowerCase()
+  return chapters.findIndex((chapter) => chapter.path.replace(/^\.\//, '').toLowerCase() === clean)
+}
+
+function parseNavToc(entries: Map<string, Uint8Array>, navPath: string, chapters: EpubChapter[]): EpubTocEntry[] {
+  const entry = findEntry(entries, navPath)
+  if (!entry) return []
+  const doc = new DOMParser().parseFromString(decodeText(entry.data), 'text/html')
+  const navs = Array.from(doc.querySelectorAll('nav'))
+  const tocNav = navs.find((nav) => (nav.getAttribute('epub:type') || nav.getAttribute('type') || '').toLowerCase().includes('toc')) ?? navs[0] ?? doc
+  const out: EpubTocEntry[] = []
+  for (const link of Array.from(tocNav.querySelectorAll('a[href]'))) {
+    const href = (link.getAttribute('href') || '').trim()
+    if (!href || isExternalHref(href)) continue
+    const path = resolveZipPath(navPath, href)
+    const chapterIndex = chapterIndexFor(chapters, path)
+    if (chapterIndex < 0) continue
+    const title = (link.textContent || '').replace(/\s+/g, ' ').trim() || chapters[chapterIndex].title
+    out.push({ title, chapterIndex })
+  }
+  return out
+}
+
+function parseNcxToc(entries: Map<string, Uint8Array>, ncxPath: string, chapters: EpubChapter[]): EpubTocEntry[] {
+  const entry = findEntry(entries, ncxPath)
+  if (!entry) return []
+  const doc = parseXml(decodeText(entry.data))
+  const out: EpubTocEntry[] = []
+  for (const point of Array.from(doc.getElementsByTagName('navPoint'))) {
+    const label = point.getElementsByTagName('navLabel')[0]?.textContent?.replace(/\s+/g, ' ').trim() || ''
+    const src = point.getElementsByTagName('content')[0]?.getAttribute('src') || ''
+    if (!src || isExternalHref(src)) continue
+    const path = resolveZipPath(ncxPath, src)
+    const chapterIndex = chapterIndexFor(chapters, path)
+    if (chapterIndex < 0) continue
+    out.push({ title: label || chapters[chapterIndex].title, chapterIndex })
+  }
+  return out
+}
+
 export async function parseEpub(buffer: ArrayBuffer): Promise<EpubBook> {
   const entries = await readZip(buffer)
   const container = findEntry(entries, 'META-INF/container.xml')
@@ -105,12 +159,13 @@ export async function parseEpub(buffer: ArrayBuffer): Promise<EpubBook> {
   const opf = parseXml(decodeText(opfEntry.data))
   const title = firstText(opf, ['dc:title', 'title'])
   const author = firstText(opf, ['dc:creator', 'creator'])
-  const manifest = new Map<string, { href: string; mediaType: string }>()
+  const manifest = new Map<string, { href: string; mediaType: string; properties: string }>()
   for (const item of Array.from(opf.getElementsByTagName('item'))) {
     const id = item.getAttribute('id') || ''
     const href = item.getAttribute('href') || ''
-    if (id && href) manifest.set(id, { href, mediaType: item.getAttribute('media-type') || '' })
+    if (id && href) manifest.set(id, { href, mediaType: item.getAttribute('media-type') || '', properties: item.getAttribute('properties') || '' })
   }
+  const spineNode = opf.getElementsByTagName('spine')[0]
   const spine = Array.from(opf.getElementsByTagName('itemref'))
     .map((item) => item.getAttribute('idref') || '')
     .filter(Boolean)
@@ -130,6 +185,7 @@ export async function parseEpub(buffer: ArrayBuffer): Promise<EpubBook> {
         id: idref,
         title: clean.title || `Chapter ${chapters.length + 1}`,
         html: clean.html,
+        path,
       })
     }
   } catch (error) {
@@ -137,5 +193,19 @@ export async function parseEpub(buffer: ArrayBuffer): Promise<EpubBook> {
     throw error
   }
   if (!chapters.length) throw new Error('This EPUB has no readable chapters')
-  return { title: title || 'Untitled', author, chapters, urls }
+  let toc: EpubTocEntry[] = []
+  try {
+    const navItem = Array.from(manifest.values()).find((item) => item.properties.split(/\s+/).includes('nav'))
+    if (navItem) toc = parseNavToc(entries, resolveZipPath(opfPath, navItem.href), chapters)
+    if (!toc.length) {
+      const spineToc = spineNode?.getAttribute('toc') || ''
+      const ncxItem = (spineToc ? manifest.get(spineToc) : undefined)
+        ?? Array.from(manifest.values()).find((item) => item.mediaType.toLowerCase() === 'application/x-dtbncx+xml')
+      if (ncxItem) toc = parseNcxToc(entries, resolveZipPath(opfPath, ncxItem.href), chapters)
+    }
+  } catch {
+    toc = []
+  }
+  if (!toc.length) toc = chapters.map((chapter, index) => ({ title: chapter.title, chapterIndex: index }))
+  return { title: title || 'Untitled', author, chapters, toc, urls }
 }

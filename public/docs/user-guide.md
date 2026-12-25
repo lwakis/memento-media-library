@@ -45,12 +45,13 @@ In the add/edit form, find **Your copy**. Use **Add files** to pick one or more 
 
 Open the object card and press **Read**, **Watch**, **Listen** or **Open**. The reader and player fill the screen and work on a phone:
 
-- **EPUB** — chapter by chapter, with text size and paper/sepia/dark themes.
-- **PDF** — the browser's own viewer, plus a link to open it in a new tab.
-- **Comics and manga** — CBZ/ZIP archives or a set of image files, with page buttons, arrow keys, swipe gestures and fit width/page.
-- **Text** — plain TXT/Markdown with the same text size and themes.
-- **Audio and video** — a playlist for albums and series, with previous/next and automatic advance.
+- **EPUB** — chapter by chapter, with a table of contents, search across the book with highlighted matches, bookmarks, remembered chapter and scroll position, reading time, text size, line height, serif/sans font, narrow/wide measure, justification, paper/sepia/dark themes and left-to-right/right-to-left direction. Internal chapter links jump inside the book; arrow keys, PageUp/PageDown, Home/End and swipes turn chapters.
+- **PDF** — the browser's own viewer, plus download and open-in-new-tab actions.
+- **Comics and manga** — CBZ/ZIP archives or a set of image files, with a page grid, page slider, zoom, rotation, fit width/page/original, two-page spread, right-to-left manga mode, auto-advance slideshow, swipe gestures and keyboard shortcuts.
+- **Text** — TXT and Markdown with the same typography and themes; Markdown renders headings, lists, quotes, code and links safely, and search highlights matches.
+- **Audio and video** — a playlist for albums and series, with previous/next, automatic advance, shuffle, repeat off/all/one, playback speed, volume/mute, ±10-second seek, track filter, remembered playback position with **Start over**, Media Session lock-screen controls and a download link.
 - **Links and other files** — open the link or download the local file.
+- **Everywhere** — fullscreen, a shortcuts panel (press `?`), a progress bar and a source picker when an object has several files. Reader settings persist in `memento-reader`; positions and bookmarks persist in `memento-reading`.
 
 CBR/RAR archives and DRM-protected EPUB/PDF files are not opened; convert them to CBZ or an unprotected file first. Removing an object keeps its files in **Recently removed** until you empty the tray; **Clear local data** removes every stored file.
 
