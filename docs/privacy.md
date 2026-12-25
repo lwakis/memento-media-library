@@ -6,8 +6,8 @@ Memento is a local static web app. There is no account, no server-side database,
 
 | What | Where | Why |
 | --- | --- | --- |
-| Cover image requests | Open Library, Google Books, Wikimedia, Apple, TMDB, Unsplash, Cover Art Archive | To find artwork for a title or ISBN |
-| Title, author or ISBN you submit | Open Library and Google Books | To find the edition and its details |
+| Cover image requests | Open Library, Google Books, AniList, TVmaze, Wikipedia, CheapShark, iTunes, Wikimedia, Apple, TMDB, Unsplash, Cover Art Archive | To find artwork for a title or ISBN |
+| Title, author or ISBN you submit | Open Library, Google Books, AniList, TVmaze, Wikipedia, CheapShark, iTunes | To find the edition and its details |
 | Nothing else | — | Notes, quotes, tags, shelves, room settings and exports are never uploaded |
 
 Network lookups happen only when you ask for a cover or run a lookup. Offline, the app uses cached artwork or a generated spine. A barcode scan uses the browser's own `BarcodeDetector`; no image is sent anywhere.

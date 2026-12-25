@@ -1,6 +1,6 @@
 # API documentation
 
-Memento has no backend API of its own. It calls five third-party services for metadata and images, and exposes a small internal storage API to its own modules. Every endpoint is configurable in `src/config.ts` via `VITE_*` variables (see `.env.example`).
+Memento has no backend API of its own. It calls public, keyless services for metadata and images, and exposes a small internal storage API to its own modules. Every endpoint is configurable in `src/config.ts` via `VITE_*` variables (see `.env.example`).
 
 ## External services
 
@@ -10,7 +10,12 @@ Memento has no backend API of its own. It calls five third-party services for me
 | Open Library work | `https://openlibrary.org{key}.json` | `lib/details.ts` | 9000 ms | 7 days | autofill skipped silently |
 | Open Library ISBN | `https://openlibrary.org/api/books?bibkeys=ISBN:…&format=json&jscmd=data` | `lib/details.ts` | 9000 ms | 7 days | title lookup tried instead |
 | Open Library covers | `https://covers.openlibrary.org/b/id/{id}-L.jpg` | cover URLs, sample archive | image load | service worker | generated spine shown |
-| Google Books | `https://www.googleapis.com/books/v1/volumes` | `lib/covers.ts` | 9000 ms | 7 days | Open Library results only |
+| Google Books | `https://www.googleapis.com/books/v1/volumes` | `lib/covers.ts`, `lib/providers.ts` | 9000 ms | 7 days | Open Library results only |
+| AniList GraphQL | `https://graphql.anilist.co` | `lib/providers.ts` | 9000 ms | 7 days | no candidates; manual form keeps working |
+| TVmaze | `https://api.tvmaze.com/search/shows` | `lib/providers.ts` | 9000 ms | 7 days | no candidates; Wikipedia still answers |
+| Wikipedia API | `https://en.wikipedia.org/w/api.php` | `lib/providers.ts` | 9000 ms | 7 days | no candidates; manual form keeps working |
+| CheapShark | `https://www.cheapshark.com/api/1.0/games` | `lib/providers.ts` | 9000 ms | 7 days | Wikipedia still answers |
+| iTunes Search | `https://itunes.apple.com/search` | `lib/providers.ts` | 9000 ms | 7 days | Wikipedia still answers |
 | TMDB images | `https://image.tmdb.org/t/p/w500/…` | sample archive | image load | service worker | generated spine shown |
 | Unsplash images | `https://images.unsplash.com/…` | sample archive | image load | service worker | generated spine shown |
 | Cover Art Archive | `https://coverartarchive.org/release-group/…` | sample archive | image load | service worker | generated spine shown |
@@ -21,14 +26,14 @@ All JSON requests go through `fetchJson()` in `src/lib/http.ts`, which aborts af
 
 | Field | Value |
 | --- | --- |
-| Authentication | none — all eight services are public and keyless |
+| Authentication | none — every service is public and keyless |
 | Quota / rate limits | whatever the provider publishes; no contract in this repository |
 | Owner | lwakis — see [owner-registry.md](owner-registry.md) |
 | Review cadence | quarterly; next review recorded in [lifecycle-calendar.md](lifecycle-calendar.md) |
-| Quota exhausted | a second source is configured for covers; Open Library work data has no fallback |
+| Quota exhausted | print has Open Library + Google Books; manga/anime has AniList; TV has Wikipedia + TVmaze; games have Wikipedia + CheapShark; music has iTunes + Wikipedia; Open Library work data has no fallback |
 | Terms change | repoint with `VITE_*` in `.env.local` and rebuild; no code change needed |
 
-`fetchJsonDetailed()` reports HTTP 429 separately from other failures through `rateLimitEvents()` so a quota issue can be distinguished from an outage in diagnostics. It retries **once** only when the provider answers 429 with a `Retry-After` header (capped at 2 s); generic errors are not retried because the user has a "try again" button. Open Library and Google Books are queried in parallel with a shared budget. Every call gets a local `requestId` for diagnostics; no custom header is sent cross-origin, so Open Library's CORS preflight stays valid. `latencyStats()` keeps p50/p95 for the Settings → Diagnostics panel. Covers already viewed are served from the service worker cache with a 7-day stamp and a 200-entry cap.
+`fetchJsonDetailed()` reports HTTP 429 separately from other failures through `rateLimitEvents()` so a quota issue can be distinguished from an outage in diagnostics. It retries **once** only when the provider answers 429 with a `Retry-After` header (capped at 2 s); generic errors are not retried because the user has a "try again" button. Print covers query Open Library and Google Books in parallel; TV, games and music query their two providers in parallel and merge the answers; manga asks AniList first and tops up with print indexes when it returns fewer than three hits. Every call gets a local `requestId` for diagnostics; no custom header is sent cross-origin, so the providers' CORS preflight stays valid. `latencyStats()` keeps p50/p95 for the Settings → Diagnostics panel. Covers already viewed are served from the service worker cache with a 7-day stamp and a 200-entry cap.
 
 ## Internal storage API (`src/lib/storage.ts`)
 

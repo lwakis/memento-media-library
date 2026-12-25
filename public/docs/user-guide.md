@@ -4,7 +4,7 @@ Eight short tasks. Memento runs entirely in one browser; there is no account and
 
 ## 1. Add your first object
 
-Use the `+ Add to archive` button in the header. Give the object a title and a kind (Book, Manga, Comic, Movie, TV Series, Game, Music Album). The other fields are optional. If you paste an ISBN, Memento asks Open Library for the edition and fills the publisher and cover. A duplicate title opens the existing card instead of creating a second copy.
+Use the `+ Add to archive` button in the header. Give the object a title and a kind (Book, Manga, Comic, Movie, TV Series, Anime, Game, Music Album). The other fields are optional. Type a title and Memento asks the free catalog for that kind — Open Library and Google Books for print, AniList for manga and anime, Wikipedia and TVmaze for series, Wikipedia for films, Wikipedia and CheapShark for games, iTunes and Wikipedia for albums — and fills the empty fields. If you paste an ISBN, Open Library fills the edition, publisher and cover. A duplicate title opens the existing card instead of creating a second copy.
 
 ## 2. Import a shelf
 

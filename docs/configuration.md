@@ -14,7 +14,12 @@ All tunable values live in `src/config.ts`. Vite exposes variables prefixed `VIT
 | `VITE_OPENLIBRARY_WORK` | `https://openlibrary.org` | URL | Work detail prefix |
 | `VITE_OPENLIBRARY_ISBN` | `https://openlibrary.org/api/books` | URL | ISBN lookup endpoint |
 | `VITE_OPENLIBRARY_COVERS` | `https://covers.openlibrary.org` | URL | Cover image prefix |
-| `VITE_GOOGLE_BOOKS` | `https://www.googleapis.com/books/v1/volumes` | URL | Second cover source |
+| `VITE_GOOGLE_BOOKS` | `https://www.googleapis.com/books/v1/volumes` | URL | Google Books cover and metadata fallback |
+| `VITE_ANILIST` | `https://graphql.anilist.co` | URL | Anime and manga metadata/cover search |
+| `VITE_TVMAZE` | `https://api.tvmaze.com` | URL | TV series metadata/cover search |
+| `VITE_ITUNES` | `https://itunes.apple.com` | URL | Music album metadata/cover search |
+| `VITE_WIKIPEDIA` | `https://en.wikipedia.org/w/api.php` | URL | Film, series, game and album metadata/cover search |
+| `VITE_CHEAPSHARK` | `https://www.cheapshark.com/api/1.0` | URL | Game cover search |
 | `VITE_REQUEST_TIMEOUT` | `9000` | 500–60000 ms | `fetchJson` abort timeout |
 | `VITE_CACHE_TTL_DAYS` | `7` | 1–365 days | Cover/work cache |
 | `VITE_BACKUP_EVERY_DAYS` | `30` | 1–365 days | Backup reminder |

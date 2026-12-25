@@ -35,4 +35,4 @@ Memento speaks like a calm person showing you around their own shelves. Short, c
 
 ## Errors and confirmations
 
-Errors use a steady shape: `That file ...`, `Title: ...`, `Nothing on Open Library for "..."`. The error toast carries a warning icon and stays 8 seconds; ordinary messages stay 2.3 seconds; messages with Undo stay 12 seconds. Only three toasts are kept at once so an older Undo is never silently pushed away.
+Errors use a steady shape: `That file ...`, `Title: ...`, `Nothing found for "..."`. The error toast carries a warning icon and stays 8 seconds; ordinary messages stay 2.3 seconds; messages with Undo stay 12 seconds. Only three toasts are kept at once so an older Undo is never silently pushed away.

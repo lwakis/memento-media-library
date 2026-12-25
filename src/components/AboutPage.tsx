@@ -55,7 +55,7 @@ export function AboutPage({
         <section>
           <Sparkles size={20} />
           <h2>{t('Where the pictures are')}</h2>
-          <p>{t('Covers come from Open Library, Google Books, Wikimedia, Apple, TMDB, Unsplash and Cover Art Archive when a network is available. A title, author or ISBN you type is sent to Open Library and Google Books to find the edition — nothing else leaves this browser. Offline, Memento uses the cover you saved or a locally generated spine. Titles, notes and tags are always yours.')}</p>
+          <p>{t('Covers come from Open Library, Google Books, AniList, TVmaze, Wikipedia, CheapShark, iTunes, Wikimedia, Apple, TMDB, Unsplash and Cover Art Archive when a network is available. A title, author or ISBN you type is sent to the matching public catalog to find the edition — nothing else leaves this browser. Offline, Memento uses the cover you saved or a locally generated spine. Titles, notes and tags are always yours.')}</p>
         </section>
         <section>
           <Keyboard size={20} />

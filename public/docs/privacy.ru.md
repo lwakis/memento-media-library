@@ -6,8 +6,8 @@ Memento — локальное статическое приложение. Ак
 
 | Что | Куда | Зачем |
 | --- | --- | --- |
-| Запросы обложек | Open Library, Google Books, Wikimedia, Apple, TMDB, Unsplash, Cover Art Archive | Найти изображение по названию или ISBN |
-| Название, автор или ISBN, которые вы вводите | Open Library и Google Books | Найти издание и его данные |
+| Запросы обложек | Open Library, Google Books, AniList, TVmaze, Wikipedia, CheapShark, iTunes, Wikimedia, Apple, TMDB, Unsplash, Cover Art Archive | Найти изображение по названию или ISBN |
+| Название, автор или ISBN, которые вы вводите | Open Library, Google Books, AniList, TVmaze, Wikipedia, CheapShark, iTunes | Найти издание и его данные |
 | Больше ничего | — | Заметки, цитаты, метки, полки, настройки комнаты и экспорт не загружаются |
 
 Запросы случаются только когда вы просите обложку или запускаете поиск. Офлайн приложение берёт кэшированную обложку или рисует корешок. Сканер штрихкодов использует встроенный в браузер `BarcodeDetector`; изображение никуда не отправляется.

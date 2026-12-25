@@ -5,7 +5,7 @@ A release is a static bundle plus a versioned archive. Nothing is pushed to a da
 ## Seven steps
 
 1. **Bump the version.** Update `version` in `package.json` (SemVer) and move `CHANGELOG.md` entries from **Unreleased** to a dated `- X.Y.Z` heading.
-2. **Check.** Run `npm run check` (build + 55 suites + coverage gates) and `npm run test:e2e`. Both must be green; CI must show a green status on the commit.
+2. **Check.** Run `npm run check` (build + 56 suites + coverage gates) and `npm run test:e2e`. Both must be green; CI must show a green status on the commit.
 3. **Tag.** Create an annotated tag `vX.Y.Z` with the changelog excerpt as its message.
 4. **Build.** `VITE_APP_VERSION=X.Y.Z VITE_BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) VITE_APP_MODE=production npm run build`. The service worker cache is stamped automatically.
 5. **Archive.** `npm run release` produces `dist/memento-vX.Y.Z.zip` and `dist/memento-vX.Y.Z.zip.sha256`. It contains the production bundle plus README, docs and changelog — never `node_modules`, `coverage` or `.git`.

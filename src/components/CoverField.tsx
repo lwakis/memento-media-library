@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Image as ImageIcon, Loader2 } from 'lucide-react'
-import { canLookUp, findCovers, type CoverCandidate } from '../lib/covers'
+import { canLookUp, coverSourceLabel, coverSourcesLabel, findCovers, type CoverCandidate } from '../lib/covers'
 import { t } from '../lib/i18n'
 
 type Props = {
@@ -50,7 +50,7 @@ export function CoverField({ value, title, author, kind, onChange }: Props) {
     setStatus('loading')
     setDead([])
     try {
-      const found = await findCovers({ title, author })
+      const found = await findCovers({ title, author, kind })
       setResults(found)
       setStatus('done')
     } finally {
@@ -72,7 +72,7 @@ export function CoverField({ value, title, author, kind, onChange }: Props) {
             {status === 'loading' ? t('Looking…') : t('Find cover')}
           </button>
           <span className="cover-find-hint">
-            {ready ? t('Open Library, then Google Books') : t('Add a title first')}
+            {ready ? t(coverSourcesLabel(kind)) : t('Add a title first')}
           </span>
         </div>
       )}
@@ -89,7 +89,7 @@ export function CoverField({ value, title, author, kind, onChange }: Props) {
               title={`${cover.title}${cover.author ? ` — ${cover.author}` : ''}`}
             >
               <CoverThumb candidate={cover} onDead={() => setDead((list) => [...list, cover.id])} />
-              <small>{cover.year || (cover.source === 'google' ? 'Google' : 'Open Library')}</small>
+              <small>{cover.year || coverSourceLabel(cover.source)}</small>
             </button>
           ))}
         </div>

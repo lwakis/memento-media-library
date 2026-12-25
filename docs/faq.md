@@ -18,7 +18,7 @@ A new browser starts with a sample archive so the room is not empty. The welcome
 
 ## Why are covers missing offline?
 
-Covers come from seven public sources when the network is available. Already viewed covers are cached. Offline, Memento draws a generated spine; you can also paste a cover URL into the object form. Titles, notes and tags never leave the browser.
+Covers come from public catalogs and image sources when the network is available. Already viewed covers are cached. Offline, Memento draws a generated spine; you can also paste a cover URL into the object form. Titles, notes and tags never leave the browser.
 
 ## Does it scan barcodes?
 

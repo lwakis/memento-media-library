@@ -31,13 +31,15 @@ describe('the cover field', () => {
     expect(screen.getByPlaceholderText('https://...')).toBeInTheDocument()
   })
 
-  it('offers a search for print, and hides it for a film', () => {
+  it('offers a search for every kind and names its catalogs', () => {
     const print = mount()
     expect(screen.getByRole('button', { name: /find cover/i })).toBeInTheDocument()
+    expect(screen.getByText('Open Library, Google Books')).toBeInTheDocument()
     print.unmount()
 
     mount({ kind: 'Movie' })
-    expect(screen.queryByRole('button', { name: /find cover/i })).toBeNull()
+    expect(screen.getByRole('button', { name: /find cover/i })).toBeInTheDocument()
+    expect(screen.getByText('Wikipedia')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('https://...')).toBeInTheDocument()
   })
 

@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react'
 import type { Item } from '../types'
 import { canLookUp } from '../lib/covers'
 import { t, count } from '../lib/i18n'
-import { describeWork, fillFrom, findByIsbn, findWorks, normalizeIsbn, sameTitle, type WorkCandidate } from '../lib/details'
+import { describeCandidate, fillFrom, findByIsbn, findWorks, normalizeIsbn, sameTitle, type WorkCandidate } from '../lib/details'
 
 type Props = {
   draft: Partial<Item>
@@ -21,9 +21,12 @@ const PLACEHOLDERS: Partial<Record<(typeof FIELDS)[number], string>> = {
   creator: '', year: '', genre: '',
 }
 
+const PRINT_KINDS = ['Book', 'Manga', 'Comic']
+
 /** nothing to ask for when every seat is already taken */
 export function wantsFilling(draft: Partial<Item>): boolean {
-  return FIELDS.some((field) => {
+  const fields = PRINT_KINDS.includes(draft.kind || 'Book') ? FIELDS : FIELDS.filter((field) => field !== 'pages')
+  return fields.some((field) => {
     const value = (draft[field] as string | undefined) || ''
     return !value.trim() || value === PLACEHOLDERS[field]
   })
@@ -55,6 +58,7 @@ export function DetailLookup({ draft, kind, onFill, delay = 800 }: Props) {
   const alive = useRef(true)
 
   const supported = canLookUp(kind)
+  const isbnSupported = PRINT_KINDS.includes(kind)
   const title = (draft.title || '').trim()
   const author = (draft.creator || '').trim()
 
@@ -66,7 +70,7 @@ export function DetailLookup({ draft, kind, onFill, delay = 800 }: Props) {
     const base: Partial<Item> = { ...draft }
     mine.current.forEach((field) => delete (base as Record<string, unknown>)[field])
 
-    const description = base.detail || work.key.startsWith('/isbn/') ? '' : await describeWork(work.key)
+    const description = base.detail || work.key.startsWith('/isbn/') ? '' : await describeCandidate(work)
     if (!alive.current) return
 
     const { patch, filled, fields } = fillFrom(base, work, description)
@@ -90,7 +94,7 @@ export function DetailLookup({ draft, kind, onFill, delay = 800 }: Props) {
 
     setPhase('looking')
     setOpen(false)
-    const found = await findWorks({ title, author }, { skipCache: force })
+    const found = await findWorks({ title, author, kind }, { skipCache: force })
     if (!alive.current) return
 
     setWorks(found)
@@ -118,14 +122,14 @@ export function DetailLookup({ draft, kind, onFill, delay = 800 }: Props) {
 
   /* an isbn is a sharper question than a title, so it gets asked first */
   useEffect(() => {
-    if (!supported) return
+    if (!isbnSupported) return
     const isbn = normalizeIsbn(draft.isbn)
     if (!isbn || isbn === askedIsbn.current) return
     if (!wantsFilling(draft)) return
     const timer = setTimeout(() => { void lookIsbn(isbn) }, delay)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.isbn, supported, delay])
+  }, [draft.isbn, isbnSupported, delay])
 
   /* the title line has to be still before we spend a request on it */
   useEffect(() => {
@@ -185,13 +189,13 @@ export function DetailLookup({ draft, kind, onFill, delay = 800 }: Props) {
 
       {phase === 'none' && (
         <p className="lookup-note">
-          {t('Nothing on Open Library for')} “{title}”
+          {t('Nothing found for')} “{title}”
           <button type="button" className="lookup-link" onClick={() => void look(true)}>{t('Try again')}</button>
         </p>
       )}
 
       {open && works.length > 0 && (
-        <div className="work-list" aria-label={t('Matches on Open Library')} aria-busy={busyKey !== ''}>
+        <div className="work-list" aria-label={t('Matches')} aria-busy={busyKey !== ''}>
           {works.map((work) => (
             <button
               type="button"

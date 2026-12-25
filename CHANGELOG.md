@@ -3,6 +3,13 @@
 All notable changes to Memento are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow Semantic Versioning.
 
 ## [Unreleased]
+### Added — free metadata providers for every kind
+
+- Films, TV series, anime, games and music albums now autofill from free, keyless public catalogs: Wikipedia for films, Wikipedia + TVmaze for series, AniList for anime and manga, Wikipedia + CheapShark for games, and iTunes + Wikipedia for albums.
+- Books and comics keep Open Library and gain a Google Books metadata fallback when Open Library returns nothing; manga asks AniList first and tops up with Open Library and Google Books.
+- Cover lookup now works for every kind, names the catalogs under the picker, and caches answers per kind; the About page and privacy docs list every provider.
+- New `src/lib/providers.ts` holds the URL builders, parsers and merge rules; `providers.test.ts` covers them. 911 unit tests across 56 suites; shell 99.0 KiB gzip, CSS 25.1 KiB gzip.
+
 ### Changed — optimization pass
 
 - `RoomPanel`, `SettingsPage` and `ItemSheet` load as separate chunks, so the shell no longer carries the room controls, settings or add/edit form on first paint; their CSS travels with them.

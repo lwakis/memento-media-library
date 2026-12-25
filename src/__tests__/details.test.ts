@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Item } from '../types'
 import { coverFallback } from '../data/collection'
 import {
-  MAX_DESCRIPTION, cleanDescription, cleanGenre, clearDetailCache, describeWork, fillFrom, findWorks, parseWorks,
-  scoreWork, sentenceCase, workSearchUrl, workUrl, worksCacheKey,
+  MAX_DESCRIPTION, cleanDescription, cleanGenre, clearDetailCache, describeCandidate, describeWork, fillFrom, findWorks,
+  parseWorks, scoreWork, sentenceCase, workSearchUrl, workUrl, worksCacheKey,
   normalizeIsbn, isbnUrl, parseIsbnPayload, findByIsbn,
   type WorkCandidate,
 } from '../lib/details'
@@ -329,5 +329,124 @@ describe('the barcode shortcut', () => {
   it('clears the ISBN cache along with the other lookups', () => {
     clearDetailCache()
     expect(localStorage.getItem('memento.isbn.9780143127796')).toBeNull()
+  })
+})
+
+describe('free catalogs for the other kinds', () => {
+  const anilist = (title = 'Cowboy Bebop') => ({ data: { Page: { media: [{
+    id: 1, title: { english: title }, coverImage: { large: 'https://x/bebop.jpg', medium: 'https://x/bebop-m.jpg' },
+    description: 'Bounty hunters in space.', genres: ['Action'], startDate: { year: 1998 },
+    studios: { nodes: [{ name: 'Sunrise' }] },
+  }] } } })
+  const wiki = (patch: Record<string, unknown> = {}) => ({ query: { pages: { 1: {
+    pageid: 1, index: 1, title: 'Breaking Bad',
+    extract: 'Breaking Bad is an American crime drama television series created by Vince Gilligan for AMC.',
+    pageprops: { 'wikibase-shortdesc': 'American crime drama TV series' },
+    thumbnail: { source: 'https://x/wiki.jpg' }, ...patch,
+  } } } })
+  const tvmaze = [{ show: {
+    id: 169, name: 'Breaking Bad', premiered: '2008-01-20', genres: ['Drama'], summary: '<p>Chemistry.</p>',
+    image: { original: 'https://x/tv.jpg', medium: 'https://x/tv-m.jpg' }, rating: { average: 9.2 },
+    network: { name: 'AMC' }, language: 'English',
+  } }]
+  const cheap = [{ gameID: '1', external: 'Rain World', thumb: 'https://x/rain.jpg' }]
+  const itunes = { results: [{
+    collectionId: 1, collectionName: 'Kid A', artistName: 'Radiohead', releaseDate: '2000-10-02T07:00:00Z',
+    primaryGenreName: 'Alternative', artworkUrl100: 'https://x/100x100bb.jpg',
+  }] }
+
+  it('asks AniList for anime', async () => {
+    const fetchImpl = net(() => reply(anilist()))
+    const found = await findWorks({ title: 'Cowboy Bebop', kind: 'Anime' }, { fetchImpl })
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatchObject({ key: 'anilist:1', title: 'Cowboy Bebop', author: 'Sunrise', year: '1998', genre: 'Action', source: 'anilist' })
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks AniList for manga and falls back to print indexes when it is empty', async () => {
+    const rich = net(() => reply(anilist('Berserk')))
+    expect(await findWorks({ title: 'Berserk', kind: 'Manga' }, { fetchImpl: rich })).toHaveLength(1)
+    expect(rich).toHaveBeenCalledTimes(1)
+
+    const fallback = net((url) => (url.includes('anilist') ? reply({ data: { Page: { media: [] } } }) : reply({ docs: [doc({ title: 'Berserk' })] })))
+    const found = await findWorks({ title: 'Berserk', kind: 'Manga' }, { fetchImpl: fallback, skipCache: true })
+    expect(found[0]).toMatchObject({ title: 'Berserk', source: 'openlibrary' })
+    expect(fallback).toHaveBeenCalledTimes(2)
+  })
+
+  it('merges Wikipedia and TVmaze for a series', async () => {
+    const fetchImpl = net((url) => (url.includes('wikipedia') ? reply(wiki()) : reply(tvmaze)))
+    const found = await findWorks({ title: 'Breaking Bad', kind: 'TV Series' }, { fetchImpl })
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatchObject({
+      title: 'Breaking Bad', author: 'Vince Gilligan', year: '2008', publisher: 'AMC', language: 'English',
+      ratings: 9.2, cover: 'https://x/wiki.jpg', source: 'wikipedia', kind: 'TV Series',
+    })
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks Wikipedia for a film', async () => {
+    const fetchImpl = net(() => reply(wiki({
+      title: 'Inception', extract: 'Inception is a 2010 science fiction heist film written and directed by Christopher Nolan.',
+      pageprops: { 'wikibase-shortdesc': '2010 film by Christopher Nolan' },
+    })))
+    const found = await findWorks({ title: 'Inception', kind: 'Movie' }, { fetchImpl })
+    expect(found[0]).toMatchObject({ title: 'Inception', author: 'Christopher Nolan', year: '2010', genre: 'Science fiction heist', source: 'wikipedia' })
+  })
+
+  it('merges Wikipedia and CheapShark for a game', async () => {
+    const fetchImpl = net((url) => (url.includes('wikipedia')
+      ? reply(wiki({
+        title: 'Rain World', extract: 'Rain World is a survival-platform video game developed by independent studio Videocult and published by Adult Swim Games in 2017.',
+        pageprops: { 'wikibase-shortdesc': '2017 video game' }, thumbnail: { source: 'https://x/rain-wiki.jpg' },
+      }))
+      : reply(cheap)))
+    const found = await findWorks({ title: 'Rain World', kind: 'Game' }, { fetchImpl })
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatchObject({ title: 'Rain World', author: 'Videocult', publisher: 'Adult Swim Games', year: '2017', cover: 'https://x/rain-wiki.jpg', source: 'wikipedia' })
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+
+  it('merges iTunes and Wikipedia for an album', async () => {
+    const albumPage = wiki({
+      title: 'Kid A', extract: 'Kid A is the fourth studio album by the English rock band Radiohead, released on 2 October 2000 by Parlophone.',
+      pageprops: { 'wikibase-shortdesc': '2000 studio album by Radiohead' }, thumbnail: { source: 'https://x/album.jpg' },
+    })
+    const fetchImpl = net((url) => (url.includes('itunes') ? reply(itunes) : reply(albumPage)))
+    const found = await findWorks({ title: 'Kid A', kind: 'Music Album' }, { fetchImpl })
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatchObject({
+      title: 'Kid A', author: 'Radiohead', year: '2000', genre: 'Alternative', cover: 'https://x/600x600bb.jpg',
+      thumb: 'https://x/100x100bb.jpg', source: 'itunes', kind: 'Music Album',
+    })
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps provider caches separate by kind', () => {
+    expect(worksCacheKey({ title: 'Dune', kind: 'Book' })).toBe('memento.works.dune|')
+    expect(worksCacheKey({ title: 'Dune', kind: 'Movie' })).toBe('memento.works.movie|dune|')
+  })
+})
+
+describe('descriptions and fills from any catalog', () => {
+  it('uses the description that came with the candidate', async () => {
+    const fetchImpl = net(() => reply({}))
+    const candidate = { ...work, source: 'wikipedia' as const, description: 'A film about dreams.' }
+    expect(await describeCandidate(candidate, { fetchImpl })).toBe('A film about dreams.')
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('does not ask Open Library for a provider that has no description', async () => {
+    const fetchImpl = net(() => reply({}))
+    const candidate = { ...work, source: 'cheapshark' as const, description: undefined }
+    expect(await describeCandidate(candidate, { fetchImpl })).toBe('')
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('fills the edition language and leaves pages alone for non-print kinds', () => {
+    const withLanguage = { ...work, language: 'English' }
+    expect(fillFrom(draft(), withLanguage).patch.language).toBe('English')
+    const film = fillFrom({ title: 'Inception', kind: 'Movie' }, work)
+    expect(film.patch.pages).toBeUndefined()
   })
 })

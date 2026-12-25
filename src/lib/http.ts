@@ -13,7 +13,8 @@ export type FetchResponse = {
   /** real fetch has it, test doubles may not */
   headers?: { get: (name: string) => string | null }
 }
-export type FetchLike = (url: string, init?: { signal?: AbortSignal; headers?: Record<string, string> }) => Promise<FetchResponse>
+export type FetchInit = { signal?: AbortSignal; headers?: Record<string, string>; method?: string; body?: string }
+export type FetchLike = (url: string, init?: FetchInit) => Promise<FetchResponse>
 
 export const netFetch: FetchLike = async (url, init) => {
   const response = await fetch(url, init)
@@ -67,11 +68,11 @@ function retryAfterMs(headers: FetchResponse['headers'], now = Date.now()): numb
 
 type Attempt = { response: FetchResponse | null; rateLimited: boolean; wait: number }
 
-async function once(net: FetchLike, url: string, timeoutMs: number): Promise<Attempt> {
+async function once(net: FetchLike, url: string, timeoutMs: number, init?: FetchInit): Promise<Attempt> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await net(url, { signal: controller.signal })
+    const response = await net(url, { ...init, signal: controller.signal })
     if (response.status === 429) return { response, rateLimited: true, wait: retryAfterMs(response.headers) }
     if (!response.ok) return { response: null, rateLimited: false, wait: 0 }
     return { response, rateLimited: false, wait: 0 }
@@ -83,24 +84,24 @@ async function once(net: FetchLike, url: string, timeoutMs: number): Promise<Att
 }
 
 /** resolves to the payload, or to null for a refused, broken or hanging request */
-export async function fetchJson(net: FetchLike, url: string, timeoutMs = DEFAULT_TIMEOUT): Promise<unknown> {
-  return (await fetchJsonDetailed(net, url, timeoutMs)).value
+export async function fetchJson(net: FetchLike, url: string, timeoutMs = DEFAULT_TIMEOUT, init?: FetchInit): Promise<unknown> {
+  return (await fetchJsonDetailed(net, url, timeoutMs, init)).value
 }
 
 /**
  * One external call. Retries once only when the server explicitly asks via Retry-After;
  * a generic failure stays a single attempt because the user has a "try again" button.
  */
-export async function fetchJsonDetailed(net: FetchLike, url: string, timeoutMs = DEFAULT_TIMEOUT): Promise<FetchResult> {
+export async function fetchJsonDetailed(net: FetchLike, url: string, timeoutMs = DEFAULT_TIMEOUT, init?: FetchInit): Promise<FetchResult> {
   const started = Date.now()
   const requestId = newRequestId()
 
-  let attempt = await once(net, url, timeoutMs)
+  let attempt = await once(net, url, timeoutMs, init)
   if (attempt.rateLimited) {
     rateLimitedCount += 1
     if (attempt.wait > 0) {
       await new Promise((resolve) => setTimeout(resolve, attempt.wait))
-      attempt = await once(net, url, timeoutMs)
+      attempt = await once(net, url, timeoutMs, init)
     }
   }
 

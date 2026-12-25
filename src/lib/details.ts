@@ -4,28 +4,21 @@ import { coverFallback } from '../data/collection'
 import { clearKeys, readEntry, writeEntry } from './jsonCache'
 import { DEFAULT_TIMEOUT, fetchJson, netFetch, type FetchLike } from './http'
 import { t } from './i18n'
+import {
+  MAX_DESCRIPTION, anilistSearch, cheapsharkSearch, cleanDescription, googleBooksSearch,
+  itunesSearch, mergeProviderWorks, providersFor, sentenceCase, tvmazeSearch, wikipediaSearch,
+  type ProviderId, type ProviderOptions, type ProviderQuery, type ProviderWork,
+} from './providers'
 
-/* what a book knows about itself, so the form does not have to be typed by hand */
+export { MAX_DESCRIPTION, cleanDescription, sentenceCase }
 
-export type WorkQuery = { title?: string; author?: string }
+/* what a work knows about itself, so the form does not have to be typed by hand */
 
-export type WorkCandidate = {
-  /** the open library work, e.g. /works/OL20893680W */
-  key: string
-  title: string
-  author: string
-  year: string
-  /** the median across editions — good enough to fill a page count */
-  pages: number | null
-  /** already cleaned down to something a chip can hold */
-  genre: string
-  cover: string
-  editions: number
-  ratings: number | null
+export type WorkQuery = ProviderQuery
+
+export type WorkCandidate = ProviderWork & {
   /** how well it answers the question that was asked */
   score: number
-  /** only the isbn endpoint knows this one */
-  publisher?: string
 }
 
 const WORKS_PREFIX = 'memento.works.'
@@ -34,8 +27,7 @@ const ISBN_PREFIX = 'memento.isbn.'
 const CACHE_TTL = 7 * 24 * 60 * 60 * 1000
 const LIMIT = 8
 const FIELDS = 'key,title,author_name,first_publish_year,cover_i,number_of_pages_median,subject,edition_count,ratings_average'
-/** the annotation under a title on the card is a sentence or three, not a blurb */
-export const MAX_DESCRIPTION = 300
+const PRINT_KINDS = ['Book', 'Manga', 'Comic']
 
 /* subjects that say nothing about what kind of book it is */
 const NOISE = new Set([
@@ -117,32 +109,6 @@ export function cleanGenre(subjects: unknown): string {
   return ''
 }
 
-export function sentenceCase(value: string): string {
-  const lower = value.toLowerCase()
-  return lower.replace(/^\p{L}/u, (letter) => letter.toUpperCase())
-}
-
-/** open library ships markdown, windows newlines and the occasional link */
-export function cleanDescription(raw: unknown): string {
-  const value = typeof raw === 'string' ? raw : (raw as { value?: unknown } | null)?.value
-  if (typeof value !== 'string') return ''
-
-  const plain = tidy(
-    value
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-      .replace(/\*\*|__/g, '')
-      .replace(/[*`>#]/g, '')
-      .replace(/_{2,}/g, ''),
-  )
-  if (plain.length <= MAX_DESCRIPTION) return plain
-
-  const cut = plain.slice(0, MAX_DESCRIPTION)
-  const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '))
-  if (stop > MAX_DESCRIPTION * 0.5) return cut.slice(0, stop + 1)
-  const space = cut.lastIndexOf(' ')
-  return `${cut.slice(0, space > 0 ? space : MAX_DESCRIPTION).replace(/[,;:—-]$/, '')}…`
-}
-
 /* ------------------------------ ranking ------------------------------ */
 
 const norm = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim()
@@ -205,6 +171,8 @@ export function parseWorks(payload: unknown, query: WorkQuery = {}): WorkCandida
       cover: cover ? `${API.openLibraryCovers}/b/id/${cover}-L.jpg` : '',
       editions: typeof row.edition_count === 'number' ? row.edition_count : 0,
       ratings: typeof row.ratings_average === 'number' ? row.ratings_average : null,
+      source: 'openlibrary' as const,
+      kind: query.kind || 'Book',
     }
     found.push({ ...base, score: scoreWork(base, query) })
   }
@@ -214,8 +182,9 @@ export function parseWorks(payload: unknown, query: WorkQuery = {}): WorkCandida
 
 /* ------------------------------ requests ------------------------------ */
 
-export function worksCacheKey({ title, author }: WorkQuery): string {
-  return `${WORKS_PREFIX}${norm(title || '')}|${norm(author || '')}`
+export function worksCacheKey({ title, author, kind }: WorkQuery): string {
+  const prefix = kind && kind !== 'Book' ? `${kind.toLowerCase()}|` : ''
+  return `${WORKS_PREFIX}${prefix}${norm(title || '')}|${norm(author || '')}`
 }
 
 export type LookupOptions = {
@@ -224,18 +193,51 @@ export type LookupOptions = {
   skipCache?: boolean
 }
 
+async function runProvider(id: ProviderId, query: WorkQuery, options: LookupOptions): Promise<ProviderWork[]> {
+  const opts: ProviderOptions = { fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs }
+  switch (id) {
+    case 'openlibrary': {
+      const payload = await fetchJson(options.fetchImpl || netFetch, workSearchUrl(query), options.timeoutMs ?? DEFAULT_TIMEOUT)
+      return parseWorks(payload, query)
+    }
+    case 'google': return googleBooksSearch(query, opts)
+    case 'anilist': return anilistSearch(query, opts)
+    case 'tvmaze': return tvmazeSearch(query, opts)
+    case 'itunes': return itunesSearch(query, opts)
+    case 'wikipedia': return wikipediaSearch(query, opts)
+    case 'cheapshark': return cheapsharkSearch(query, opts)
+  }
+}
+
 export async function findWorks(query: WorkQuery, options: LookupOptions = {}): Promise<WorkCandidate[]> {
   const title = (query.title || '').trim()
   if (!title) return []
-
-  const key = worksCacheKey({ title, author: query.author })
+  const kind = query.kind || 'Book'
+  const key = worksCacheKey({ title, author: query.author, kind })
   if (!options.skipCache) {
     const cached = readEntry<WorkCandidate[]>(key, CACHE_TTL)
     if (cached) return cached
   }
 
-  const payload = await fetchJson(options.fetchImpl || netFetch, workSearchUrl({ title, author: query.author }), options.timeoutMs ?? DEFAULT_TIMEOUT)
-  const works = parseWorks(payload, { title, author: query.author })
+  const rank = (works: ProviderWork[]): WorkCandidate[] => works
+    .map((work) => ({ ...work, score: scoreWork(work, { title, author: query.author, kind }) }))
+    .filter((work) => work.score > 0)
+    .sort((a, b) => b.score - a.score)
+
+  const providers = providersFor(kind)
+  const ask = { ...query, title, kind }
+  let works: WorkCandidate[] = []
+  if (providers.length === 1) {
+    works = rank(await runProvider(providers[0], ask, options))
+  } else if (kind === 'Book' || kind === 'Comic' || kind === 'Manga') {
+    for (const id of providers) {
+      works = rank(await runProvider(id, ask, options))
+      if (works.length) break
+    }
+  } else {
+    const batches = await Promise.all(providers.map((id) => runProvider(id, ask, options)))
+    works = rank(mergeProviderWorks(batches, kind === 'TV Series' || kind === 'Game' || kind === 'Music Album'))
+  }
   if (works.length) writeEntry(key, works)
   return works
 }
@@ -253,6 +255,13 @@ export async function describeWork(key: string, options: LookupOptions = {}): Pr
   const text = cleanDescription((payload as { description?: unknown } | null)?.description)
   if (text) writeEntry(cacheKey, text)
   return text
+}
+
+/** providers that ship a description with the search answer need no second request */
+export async function describeCandidate(work: WorkCandidate, options: LookupOptions = {}): Promise<string> {
+  if (work.description) return work.description
+  if (work.source && work.source !== 'openlibrary') return ''
+  return describeWork(work.key, options)
 }
 
 /** test-only: exposed so tests can reset caches and state */
@@ -304,6 +313,8 @@ export function parseIsbnPayload(payload: unknown, isbn: string): WorkCandidate 
     ratings: null,
     score: 100,
     publisher: tidy(book.publishers?.[0]?.name || ''),
+    source: 'openlibrary',
+    kind: 'Book',
   }
 }
 
@@ -327,7 +338,7 @@ const blank = (value?: string) => !value || !value.trim()
 
 /** the fields a lookup is allowed to touch, in the order they appear on the form */
 export const FILL_LABELS: Record<string, string> = {
-  creator: 'author', year: 'year', pages: 'pages', genre: 'genre', detail: 'description', cover: 'cover', publisher: 'publisher',
+  creator: 'author', year: 'year', pages: 'pages', genre: 'genre', detail: 'description', cover: 'cover', publisher: 'publisher', language: 'language',
 }
 
 /**
@@ -347,11 +358,13 @@ export function fillFrom(draft: Partial<Item>, work: WorkCandidate, description 
     fields.push(field)
   }
 
+  const print = PRINT_KINDS.includes(draft.kind || 'Book')
   if (blank(draft.creator) || draft.creator === 'Unknown creator') take('creator', work.author, FILL_LABELS.creator)
   if (blank(draft.year) || draft.year === 'n.d.') take('year', work.year, FILL_LABELS.year)
-  if (blank(draft.pages) && work.pages) take('pages', `0 / ${work.pages}`, FILL_LABELS.pages)
+  if (print && blank(draft.pages) && work.pages) take('pages', `0 / ${work.pages}`, FILL_LABELS.pages)
   if (blank(draft.genre) || draft.genre === 'Unsorted') take('genre', work.genre, FILL_LABELS.genre)
   if (blank(draft.publisher) && work.publisher) take('publisher', work.publisher, FILL_LABELS.publisher)
+  if (blank(draft.language) && work.language) take('language', work.language, FILL_LABELS.language)
   if (blank(draft.detail) && description) take('detail', description, FILL_LABELS.detail)
   if ((blank(draft.cover) || draft.cover === coverFallback) && work.cover) take('cover', work.cover, FILL_LABELS.cover)
 

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  MAX_RESULTS, canLookUp, clearCoverCache, coverCacheKey, findCovers, googleBooksUrl, openLibraryUrl,
-  parseGoogleBooks, parseOpenLibrary, readCoverCache, upgradeGoogleCover, writeCoverCache,
-  type CoverCandidate, type FetchLike,
+  MAX_RESULTS, canLookUp, clearCoverCache, coverCacheKey, coverSourceLabel, coverSourcesLabel, findCovers,
+  googleBooksUrl, openLibraryUrl, parseGoogleBooks, parseOpenLibrary, readCoverCache, upgradeGoogleCover,
+  writeCoverCache, type CoverCandidate, type FetchLike,
 } from '../lib/covers'
 
 const ok = (body: unknown) => ({ ok: true, json: async () => body })
@@ -25,14 +25,12 @@ afterEach(() => {
 })
 
 describe('which kinds get a lookup', () => {
-  it('covers print, and only print', () => {
-    expect(canLookUp('Book')).toBe(true)
-    expect(canLookUp('Manga')).toBe(true)
-    expect(canLookUp('Comic')).toBe(true)
-    expect(canLookUp('Movie')).toBe(false)
-    expect(canLookUp('Game')).toBe(false)
-    expect(canLookUp('Music Album')).toBe(false)
+  it('covers every kind in the archive', () => {
+    for (const kind of ['Book', 'Manga', 'Comic', 'Movie', 'TV Series', 'Anime', 'Game', 'Music Album']) {
+      expect(canLookUp(kind)).toBe(true)
+    }
     expect(canLookUp(undefined)).toBe(false)
+    expect(canLookUp('Unknown')).toBe(false)
   })
 })
 
@@ -258,5 +256,109 @@ describe('finding covers', () => {
     const docs = Array.from({ length: MAX_RESULTS + 6 }, (_, i) => olDoc(1000 + i))
     const found = await findCovers({ title: 'Dune' }, { fetchImpl: net(() => ok({ docs })) })
     expect(found).toHaveLength(MAX_RESULTS)
+  })
+})
+
+describe('cover catalogs for every kind', () => {
+  const anilist = (count: number) => ({ data: { Page: { media: Array.from({ length: count }, (_, i) => ({
+    id: i + 1, title: { english: `Manga ${i + 1}` }, coverImage: { large: `https://x/ani-${i}.jpg`, medium: `https://x/ani-${i}-m.jpg` },
+  })) } } })
+  const wiki = (patch: Record<string, unknown> = {}) => ({ query: { pages: { 1: {
+    pageid: 1, index: 1, title: 'Inception',
+    extract: 'Inception is a 2010 science fiction heist film written and directed by Christopher Nolan.',
+    pageprops: { 'wikibase-shortdesc': '2010 film by Christopher Nolan' },
+    thumbnail: { source: 'https://x/wiki.jpg' },
+    ...patch,
+  } } } })
+  const tvmaze = (cover = 'https://x/tv.jpg') => [{ show: { id: 1, name: 'Breaking Bad', image: { original: cover, medium: cover } } }]
+  const cheap = (cover = 'https://x/cheap.jpg') => [{ gameID: '1', external: 'Rain World', thumb: cover }]
+  const itunes = (cover = 'https://x/100x100bb.jpg') => ({ results: [{ collectionId: 1, collectionName: 'Kid A', artistName: 'Radiohead', artworkUrl100: cover }] })
+
+  it('names the catalogs behind each kind', () => {
+    expect(coverSourcesLabel('Book')).toBe('Open Library, Google Books')
+    expect(coverSourcesLabel('Manga')).toBe('AniList, Open Library, Google Books')
+    expect(coverSourcesLabel('Anime')).toBe('AniList')
+    expect(coverSourcesLabel('TV Series')).toBe('Wikipedia, TVmaze')
+    expect(coverSourcesLabel('Movie')).toBe('Wikipedia')
+    expect(coverSourcesLabel('Game')).toBe('Wikipedia, CheapShark')
+    expect(coverSourcesLabel('Music Album')).toBe('iTunes, Wikipedia')
+    expect(coverSourceLabel('anilist')).toBe('AniList')
+    expect(coverSourceLabel('google')).toBe('Google Books')
+  })
+
+  it('uses AniList for manga and tops up with print indexes when thin', async () => {
+    const fetchImpl = net((url) => {
+      if (url.includes('anilist')) return ok(anilist(3))
+      if (url.includes('openlibrary')) return ok({ docs: [olDoc(1)] })
+      return ok({ items: [] })
+    })
+    const rich = await findCovers({ title: 'Berserk', kind: 'Manga' }, { fetchImpl })
+    expect(rich).toHaveLength(3)
+    expect(rich.every((cover) => cover.source === 'anilist')).toBe(true)
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+
+    const thin = net((url) => {
+      if (url.includes('anilist')) return ok(anilist(1))
+      if (url.includes('openlibrary')) return ok({ docs: [olDoc(1)] })
+      return ok({ items: [] })
+    })
+    const mixed = await findCovers({ title: 'Berserk', kind: 'Manga' }, { fetchImpl: thin, skipCache: true })
+    expect(mixed.map((cover) => cover.source)).toEqual(['anilist', 'openlibrary'])
+    expect(thin).toHaveBeenCalledTimes(3)
+  })
+
+  it('uses AniList for anime', async () => {
+    const found = await findCovers({ title: 'Bebop', kind: 'Anime' }, { fetchImpl: net(() => ok(anilist(2))) })
+    expect(found).toHaveLength(2)
+    expect(found[0]).toMatchObject({ source: 'anilist', url: 'https://x/ani-0.jpg', thumb: 'https://x/ani-0-m.jpg' })
+  })
+
+  it('merges Wikipedia and TVmaze for TV series', async () => {
+    const tvPage = wiki({
+      title: 'Breaking Bad', extract: 'Breaking Bad is an American crime drama television series created by Vince Gilligan for AMC.',
+      pageprops: { 'wikibase-shortdesc': 'American crime drama TV series' },
+    })
+    const fetchImpl = net((url) => (url.includes('wikipedia') ? ok(tvPage) : ok(tvmaze())))
+    const found = await findCovers({ title: 'Breaking Bad', kind: 'TV Series' }, { fetchImpl })
+    expect(found.map((cover) => cover.source)).toEqual(['wikipedia', 'tvmaze'])
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+
+  it('uses Wikipedia for films and skips pages without artwork', async () => {
+    const found = await findCovers({ title: 'Inception', kind: 'Movie' }, { fetchImpl: net(() => ok(wiki())) })
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatchObject({ source: 'wikipedia', url: 'https://x/wiki.jpg' })
+    const empty = await findCovers({ title: 'No Poster', kind: 'Movie' }, { fetchImpl: net(() => ok(wiki({ thumbnail: undefined }))) })
+    expect(empty).toEqual([])
+  })
+
+  it('merges Wikipedia and CheapShark for games without duplicate artwork', async () => {
+    const gamePage = wiki({
+      title: 'Rain World', extract: 'Rain World is a survival-platform video game developed by independent studio Videocult and published by Adult Swim Games in 2017.',
+      pageprops: { 'wikibase-shortdesc': '2017 video game' }, thumbnail: { source: 'https://x/same.jpg' },
+    })
+    const fetchImpl = net((url) => (url.includes('wikipedia') ? ok(gamePage) : ok(cheap('https://x/same.jpg'))))
+    const found = await findCovers({ title: 'Rain World', kind: 'Game' }, { fetchImpl })
+    expect(found).toHaveLength(1)
+    expect(found[0].source).toBe('wikipedia')
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+
+  it('merges iTunes and Wikipedia for music albums', async () => {
+    const albumPage = wiki({
+      title: 'Kid A', extract: 'Kid A is the fourth studio album by the English rock band Radiohead, released on 2 October 2000 by Parlophone.',
+      pageprops: { 'wikibase-shortdesc': '2000 studio album by Radiohead' }, thumbnail: { source: 'https://x/album.jpg' },
+    })
+    const fetchImpl = net((url) => (url.includes('itunes') ? ok(itunes()) : ok(albumPage)))
+    const found = await findCovers({ title: 'Kid A', kind: 'Music Album' }, { fetchImpl })
+    expect(found.map((cover) => cover.source)).toEqual(['itunes', 'wikipedia'])
+    expect(found[0]).toMatchObject({ url: 'https://x/600x600bb.jpg', thumb: 'https://x/100x100bb.jpg' })
+  })
+
+  it('falls back to print indexes for an unknown kind', async () => {
+    const fetchImpl = net((url) => (url.includes('openlibrary') ? ok({ docs: [olDoc(1)] }) : ok({ items: [] })))
+    const found = await findCovers({ title: 'Dune', kind: 'Unknown' }, { fetchImpl })
+    expect(found).toHaveLength(1)
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
   })
 })

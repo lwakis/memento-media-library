@@ -1,13 +1,13 @@
 # Architecture
 
-Memento is a static single-page application. There is no server process: the browser is the database, the file system is the export format, and three public search services supply cover artwork.
+Memento is a static single-page application. There is no server process: the browser is the database, the file system is the export format, and free public catalogs supply metadata and cover artwork.
 
 ## Context
 
 ```
 Visitor ── browser ── Memento SPA ──┬── localStorage (26 memento-* keys, listed in `src/lib/keys.ts`)
-                                     ├── Open Library / Google Books (JSON)
-                                     └── Open Library / TMDB / Unsplash / Cover Art Archive (images)
+                                     ├── Open Library / Google Books / AniList / TVmaze / Wikipedia / CheapShark / iTunes (JSON)
+                                     └── Open Library / Google Books / AniList / TVmaze / Wikipedia / CheapShark / iTunes / TMDB / Unsplash / Cover Art Archive (images)
 ```
 
 Data never leaves the browser unless the visitor explicitly exports a file or the app requests a cover/work lookup. See [api.md](api.md) for the list of endpoints and [data-model.md](data-model.md) for the keys.

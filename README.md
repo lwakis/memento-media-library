@@ -2,7 +2,7 @@
 
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
 [![Node.js >= 20.19](https://img.shields.io/badge/node-%3E%3D20.19-339933.svg)](package.json)
-[![Tests: 860 passing](https://img.shields.io/badge/tests-860%20passing-brightgreen.svg)](#test)
+[![Tests: 911 passing](https://img.shields.io/badge/tests-911%20passing-brightgreen.svg)](#test)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 A React + TypeScript web app for a personal media archive, built around a full 3D room with a real bookcase. The library holds more than a hundred and sixty real books, films, games and records, each with its own cover artwork, its own labels, and — for the ones that earned it — the lines you kept from them.
@@ -45,7 +45,7 @@ npm run preview
 | `npm run dev` | Vite dev server |
 | `npm run build` | Type-check and build `dist/` |
 | `npm run preview` | Serve the production build locally |
-| `npm test` | Unit tests (860) |
+| `npm test` | Unit tests (911) |
 | `npm run test:coverage` | Unit tests with V8 coverage gates |
 | `npm run test:e2e` | Playwright scenarios (reuses a cached Chromium when available) |
 | `npm run check` | Build + coverage gates |
@@ -57,11 +57,11 @@ npm run preview
 ## Test
 
 ```bash
-npm test           # 860 tests, about 2 minutes (the scene renders every preset and finish)
+npm test           # 911 tests, about 2 minutes (the scene renders every preset and finish)
 npm run test:coverage
 ```
 
-Fifty-five suites run in jsdom through Vitest and Testing Library:
+Fifty-six suites run in jsdom through Vitest and Testing Library:
 
 | Suite | What it holds down |
 | --- | --- |
@@ -87,10 +87,11 @@ Fifty-five suites run in jsdom through Vitest and Testing Library:
 | `room-shell.test.tsx` | the shell around the room: the three panel tabs, undo by button and by ⌘Z, photo mode, the tour on first visit and its three ways out, chips with counts, a long title on a print |
 | `photo.test.ts` | the printed photo: the caption maths, a title that has to shrink to fit, a canvas with no 2D context, the share sheet, the download fallback and a name that is safe for a file system |
 | `webgl.test.ts` | the WebGL probe: a browser without it, one that answers, and one that throws |
-| `covers.test.ts` | the cover lookup: which kinds get one, both search urls, what Open Library and Google Books send back, dedupe, the week-long cache, a dead request and a hanging one |
-| `cover-field.test.tsx` | the picker itself: the url box, the search only for print, no title no search, picking a candidate, a thumbnail that steps down before it is dropped, a double click and an offline click |
-| `details.test.ts` | the work lookup: the search fields, subjects turned into a genre, markdown turned into an annotation, the ranking, the blurb request, the week-long cache, and the rule that only empty seats get filled |
-| `detail-lookup.test.tsx` | the automatic fill: absent for a film, silent until the title changes, an exact match written at once, a near match offered in one line, undo, revising what it wrote itself, and a dead network |
+| `covers.test.ts` | the cover lookup: every kind and its catalogs, both print search urls, what Open Library and Google Books send back, dedupe, the week-long cache, a dead request and a hanging one |
+| `cover-field.test.tsx` | the picker itself: the url box, the search for every kind with its catalog names, no title no search, picking a candidate, a thumbnail that steps down before it is dropped, a double click and an offline click |
+| `details.test.ts` | the work lookup: the search fields, subjects turned into a genre, markdown turned into an annotation, the ranking, the blurb request, the week-long cache, the free catalogs for films, series, games, music and manga, and the rule that only empty seats get filled |
+| `detail-lookup.test.tsx` | the automatic fill: a film filled from Wikipedia, silent until the title changes, an exact match written at once, a near match offered in one line, undo, revising what it wrote itself, and a dead network |
+| `providers.test.ts` | the free keyless catalogs: AniList, TVmaze, iTunes, Wikipedia, CheapShark and Google Books metadata, their URL builders, parsers, malformed payloads and the merge rules |
 | `presence.test.tsx` | the exit beat: a value held while it fades, a return in the middle of it, one that never opened, and the focus pill's own countdown, break, stop and cleared interval |
 | `render-cost.test.tsx` | what the room is allowed to redraw for: equal props reaching a memoised scene, typing in a form leaving it alone, calm and phone post-processing, pixel ratio, the stray-book anchor, and the camera's tone mapping |
 | `sheet-modal.test.tsx` | the add/edit/shelf/fill sheet: each face renders its own fields, validation messages, duplicate notice, paste and lookup wiring, and closing without saving |
@@ -106,7 +107,7 @@ Fifty-five suites run in jsdom through Vitest and Testing Library:
 | `audit-pass4-app.test.tsx` | onboarding, build identity and every documented export button in the running app |
 | `e2e/*.spec.ts` | real-browser smoke, deep links, Russian locale, corrupt storage, offline cache, import and onboarding |
 
-Coverage is measured with V8 and gated in `vite.config.ts` at 95% statements, 95% lines, 90% branches and 90% functions, with tighter floors for `src/lib` (100% functions), `src/components` (100% functions, 85% branches) and `src/data` (100% on every count). The current run reports **96.21% statements, 91.07% branches, 95.9% functions and 98.77% lines**. The only part not exercised is mounting a real `<Canvas>` — the local headless environment has no GPU, so the scene graph is rendered headlessly and the WebGL fallback is tested instead. Playwright smoke tests in `e2e/` exercise the real browser bundle. The headless renderer's WebGL stub returns nothing from `createFramebuffer`, which three then uses as a `WeakMap` key; `scene.test.tsx` hands it a fresh object per call, so the shadows' offscreen pass runs instead of throwing inside `useFrame`.
+Coverage is measured with V8 and gated in `vite.config.ts` at 95% statements, 95% lines, 90% branches and 90% functions, with tighter floors for `src/lib` (100% functions), `src/components` (100% functions, 85% branches) and `src/data` (100% on every count). The current run reports **96.33% statements, 91.19% branches, 96.01% functions and 98.81% lines**. The only part not exercised is mounting a real `<Canvas>` — the local headless environment has no GPU, so the scene graph is rendered headlessly and the WebGL fallback is tested instead. Playwright smoke tests in `e2e/` exercise the real browser bundle. The headless renderer's WebGL stub returns nothing from `createFramebuffer`, which three then uses as a `WeakMap` key; `scene.test.tsx` hands it a fresh object per call, so the shadows' offscreen pass runs instead of throwing inside `useFrame`.
 
 ## The second audit, closed
 
@@ -132,7 +133,7 @@ The third audit (items 761–779) is closed in [docs/audits/audit-761-779.md](do
 - **README** no longer contradicts itself; numbers are generated from the current build and every claim has a source.
 - **Contributor and user docs** are separated: [CONTRIBUTING.md](CONTRIBUTING.md), [docs/user-guide.md](docs/user-guide.md), [docs/user-guide.ru.md](docs/user-guide.ru.md), [KNOWN_ISSUES.md](KNOWN_ISSUES.md) and [CHANGELOG.md](CHANGELOG.md).
 - **Architecture, data model, API, environments, configuration, deployment, release and test data** have their own pages in `docs/`; ten ADRs and nine runbooks record the reasoning and the operational steps.
-- **CI** runs build, 55 suites, coverage gates, docs consistency, production audit and 40 Playwright scenarios on every push. The release workflow stamps the build, packages a versioned archive with a checksum and keeps the previous artifact.
+- **CI** runs build, 56 suites, coverage gates, docs consistency, production audit and 40 Playwright scenarios on every push. The release workflow stamps the build, packages a versioned archive with a checksum and keeps the previous artifact.
 - **Configuration** is centralised in `src/config.ts` with defaults and `VITE_*` overrides; no address or limit is hard-coded in a feature module.
 - **Recovery** now has a confirmed snapshot restore, a first-run guide and a service worker that precaches hashed assets, stamps its cache with the build ID and announces updates in the UI.
 
@@ -356,15 +357,15 @@ The tracker had fields it never showed. This pass gave them somewhere to go:
 
 ## Finding a cover
 
-The add and edit forms used to ask for a picture by hand — an image URL, or a stock photograph if you left it empty. Print now finds its own:
+The add and edit forms used to ask for a picture by hand — an image URL, or a stock photograph if you left it empty. Every kind now finds its own from free, keyless catalogs:
 
-- **Find cover** under the URL box searches **Open Library** by title, and by author when the field has one. If the shelf comes back thin (fewer than three hits) it tops up with **Google Books**, so a book that Open Library has no jacket for still gets one.
-- the results arrive as a row of thumbnails with the year under each; a click writes the full-size URL into the field, and the picked one is marked. The URL box stays, so a paste still works and so does a cover neither index knows.
-- **print only.** Books, manga and comics have a free, keyless cover index behind them; films, games and records do not, so the button is simply absent there rather than present and broken. `canLookUpCover` in `src/lib/covers.ts` is the one place that decides.
-- the answer is cached in `localStorage` for a week, keyed on the cleaned title and author, so the second look at the same book is instant and the APIs are not asked twice.
+- **Find cover** under the URL box asks the catalogs for the kind at hand. Books and comics use **Open Library**, topped up with **Google Books** when fewer than three hits come back. Manga asks **AniList** first and tops up with Open Library and Google Books. Anime uses **AniList**; TV series merge **Wikipedia** and **TVmaze**; films use **Wikipedia**; games merge **Wikipedia** and **CheapShark**; music albums merge **iTunes** and **Wikipedia**.
+- the results arrive as a row of thumbnails with the year or provider under each; a click writes the full-size URL into the field, and the picked one is marked. The URL box stays, so a paste still works and so does a cover no catalog knows.
+- every kind has a free, keyless index behind it; `canLookUp` in `src/lib/covers.ts` is the one place that decides.
+- the answer is cached in `localStorage` for a week, keyed on the cleaned title, author and kind, so the second look at the same object is instant and the APIs are not asked twice.
 - nothing here is allowed to fail loudly: a dead request, a timeout, a refused store or a cover that will not load all end in "no candidates", and the form still works. A thumbnail that 404s steps down to the full image first, and only then leaves the row.
 
-The lookup runs in the browser with no key and no proxy — Open Library sends `access-control-allow-origin: *`, and Google Books takes an unauthenticated query. Both are public endpoints, so the offline story is unchanged: no connection, no suggestions, everything else keeps working.
+The lookup runs in the browser with no key and no proxy — all of the catalogs are public endpoints with CORS enabled, so the offline story is unchanged: no connection, no suggestions, everything else keeps working.
 
 ## Filling the card
 
@@ -374,12 +375,13 @@ A cover is only one of the things a form asks for. Type a title, pause, and the 
 - **it writes by itself only on an exact title match.** *Piranesi* fills the card; *Piranesi: a novel* does not, because the answer is not the question. Anything less certain becomes one quiet line — "4 matches for “Dune” · Choose" — and the rows (title, author, year, pages, genre) appear only when that line is clicked.
 - **every fill can be taken back.** The note says what changed and by which work — "Filled from “Dune” by Frank Herbert · year, pages, genre, description, cover" — with **Undo**, which restores exactly the seats the lookup took, and an edition count that opens the list. Choosing another edition revises only what the lookup itself wrote, so your own typing is never overwritten.
 - **only empty seats are filled.** A title you typed, a rating you chose, a description you wrote stay exactly as they are; `fillFrom` treats `Unknown creator`, `n.d.` and `Unsorted` as empty, because those are the form's own placeholders.
-- **pages arrive as `0 / 272`**, the read / total shape the card already parses — so the slider and the page field work on a book that was never opened.
+- **pages arrive as `0 / 272`** for print kinds, the read / total shape the card already parses — so the slider and the page field work on a book that was never opened. Films, series, games and albums leave the page field alone; TVmaze also fills the edition language when it is empty.
+- **each kind asks its own free catalogs.** Books and comics use Open Library with a Google Books fallback; manga and anime use AniList; TV series merge Wikipedia and TVmaze; films use Wikipedia; games merge Wikipedia and CheapShark; music albums merge iTunes and Wikipedia. The catalog list sits under the cover picker, and the result note names the work it filled from.
 - **genre is not the first subject.** Open Library's first subject for *Dune* is "Dune (imaginary place)", which is not a genre; the lookup scans the list for a genre it recognises (`genre:fantasy`, "Fiction, science fiction, general", "Ciencia-ficción") and falls back to the first clean subject only when it finds nothing.
-- **the blurb** lives on the work, not in the search answer, so it costs one more request — and only when the description field is empty. It arrives as markdown with Windows newlines, so it is stripped and cut to 300 characters at a sentence where possible, at a word otherwise.
+- **the blurb** lives on the work for Open Library, so it costs one more request — and only when the description field is empty. AniList, TVmaze, Wikipedia and Google Books ship the description with the search answer. It arrives as markdown or HTML, so it is stripped and cut to 300 characters at a sentence where possible, at a word otherwise.
 - **it stays quiet when it cannot help.** A dead network or an empty index leaves one muted line and a *Try again*, and the form works exactly as it did before.
 
-Both answers are cached for a week in the same store the covers use, so a second look at a book costs nothing.
+The answers are cached for a week in the same store the covers use, so a second look at an object costs nothing.
 
 ## Lighter, and quicker to draw
 
@@ -408,7 +410,7 @@ What followed was the rest of the list, without moving the room off the first sc
 
 ## Delivery
 
-The first screen is quick to arrive: three.js and the room live in a separate chunk that is fetched only when the room opens. Configuration is centralised in `src/config.ts`; every address and limit can be overridden with `VITE_*`. The entry bundle is **343.77 kB (106.71 kB gzip)**; the room chunks total **937.70 kB (245.58 kB gzip)** — `Room3D` 109.12 kB (30.00 kB gzip), `three` 743.41 kB (195.72 kB gzip) and `postprocessing` 85.17 kB (19.86 kB gzip) — and are cached afterwards. The room's data vocabulary lives in `src/room/config.ts`, so the shell — navigation, shelves, settings — never loads three.js. While the room chunk is in flight a shelf-shaped shimmer holds its place; if the chunk fails, an error boundary keeps the archive usable and offers a retry.
+The first screen is quick to arrive: three.js and the room live in a separate chunk that is fetched only when the room opens. Configuration is centralised in `src/config.ts`; every address and limit can be overridden with `VITE_*`. The entry bundle is **319.41 kB (101.39 kB gzip)**; the room chunks total **937.72 kB (245.61 kB gzip)** — `Room3D` 109.14 kB (30.03 kB gzip), `three` 743.41 kB (195.72 kB gzip) and `postprocessing` 85.17 kB (19.86 kB gzip) — and are cached afterwards. The room's data vocabulary lives in `src/room/config.ts`, so the shell — navigation, shelves, settings — never loads three.js. While the room chunk is in flight a shelf-shaped shimmer holds its place; if the chunk fails, an error boundary keeps the archive usable and offers a retry.
 
 On phones the room keeps the cabinet centred, the search field stays a real input, the tag filters and the poster wall scroll horizontally instead of wrapping into walls of chips, and the room area uses `100dvh` so the bottom chips stay reachable. A browser without WebGL gets a readable fallback in the room area and the flat shelves on the Home page.
 
@@ -436,7 +438,7 @@ On phones the room keeps the cabinet centred, the search field stays a real inpu
 
 ## Notes
 
-This is a local-first app with a sample archive. The 2D views load cover artwork from seven public image sources (Open Library, Google Books, Wikimedia, Apple, TMDB, Unsplash and Cover Art Archive) and need an internet connection for uncached covers. Adding a book can also ask Open Library and Google Books for a cover by title, in the browser and without a key. The 3D room uses only generated textures and works offline. If WebGL is unavailable, the room shows a fallback message and the flat Home shelves remain usable.
+This is a local-first app with a sample archive. The 2D views load cover artwork from public image sources (Open Library, Google Books, AniList, TVmaze, Wikipedia, CheapShark, iTunes, Wikimedia, Apple, TMDB, Unsplash and Cover Art Archive) and need an internet connection for uncached covers. Adding any kind can ask its free, keyless catalogs for metadata and a cover by title, in the browser and without a key. The 3D room uses only generated textures and works offline. If WebGL is unavailable, the room shows a fallback message and the flat Home shelves remain usable.
 
 The data model is deliberately backend-friendly: `Item` and `Shelf` live in `src/types.ts` and can later move to an API layer.
 
@@ -500,7 +502,7 @@ The repository keeps four Playwright visual baselines in `e2e/visual.spec.ts-sna
 - `src/config.ts` — typed `VITE_*` configuration with defaults; see `.env.example` and `docs/configuration.md`
 - `src/lib/` — focus trap, incremental list, notes, tags, series, the CSV importers, the undo stack, trash, saved views, auto backup, validation, the photo compositor, the WebGL probe, update bridge, the comfort decision and the small action sounds
 - `src/components/` — About, onboarding, update banner, error boundaries, search, shortcuts, goal card, phone bar and the room surfaces
-- `src/__tests__/` — fifty-three suites: data, room logic, layout, hooks, shelf, scene, render cost, library, import, dates, archive parts, app, boundary, ambience, the room shell, comfort, time, small sounds, the photo, the WebGL probe, the presence hook and the cache both lookups share
+- `src/__tests__/` — fifty-six suites: data, room logic, layout, hooks, shelf, scene, render cost, library, import, dates, archive parts, app, boundary, ambience, the room shell, comfort, time, small sounds, the photo, the WebGL probe, the presence hook and the cache both lookups share
 - `src/test/` — setup, IntersectionObserver mock and the canvas stand-in
 
 ## Performance and compatibility

@@ -3,12 +3,17 @@ import { clearKeys, readEntry, writeEntry } from './jsonCache'
 import { DEFAULT_TIMEOUT, fetchJson, netFetch, type FetchLike } from './http'
 import { API, LIMITS } from '../config'
 import { t } from './i18n'
+import {
+  PROVIDER_LABELS, anilistSearch, cheapsharkSearch, itunesSearch, tvmazeSearch, upgradeGoogleCover,
+  wikipediaSearch, type ProviderId, type ProviderOptions, type ProviderWork,
+} from './providers'
 
 export type { FetchLike } from './http'
+export { upgradeGoogleCover } from './providers'
 
 /* covers, found rather than typed: a title goes out, a shelf of candidates comes back */
 
-export type CoverSource = 'openlibrary' | 'google'
+export type CoverSource = ProviderId
 
 export type CoverCandidate = {
   /** stable per result, so the grid can remember which one failed to load */
@@ -23,12 +28,26 @@ export type CoverCandidate = {
   source: CoverSource
 }
 
-export type CoverQuery = { title?: string; author?: string }
+export type CoverQuery = { title?: string; author?: string; kind?: string }
 
-/** the only kinds with a free, keyless cover index behind them */
-const PRINT_KINDS: Kind[] = ['Book', 'Manga', 'Comic']
+/** every kind now has a free, keyless cover index behind it */
+const COVER_KINDS: Kind[] = ['Book', 'Manga', 'Comic', 'Movie', 'TV Series', 'Anime', 'Game', 'Music Album']
 
-export const canLookUp = (kind?: string): boolean => !!kind && PRINT_KINDS.includes(kind as Kind)
+export const canLookUp = (kind?: string): boolean => !!kind && COVER_KINDS.includes(kind as Kind)
+
+export function coverSourcesLabel(kind?: string): string {
+  switch (kind) {
+    case 'Manga': return 'AniList, Open Library, Google Books'
+    case 'Anime': return 'AniList'
+    case 'TV Series': return 'Wikipedia, TVmaze'
+    case 'Movie': return 'Wikipedia'
+    case 'Game': return 'Wikipedia, CheapShark'
+    case 'Music Album': return 'iTunes, Wikipedia'
+    default: return 'Open Library, Google Books'
+  }
+}
+
+export const coverSourceLabel = (source: CoverSource): string => PROVIDER_LABELS[source]
 
 /** below this many hits from the first source we ask the second one too */
 const ENOUGH = 3
@@ -52,11 +71,6 @@ export function googleBooksUrl({ title, author }: CoverQuery): string {
   if (by) terms.push(`inauthor:${by}`)
   const q = terms.map((term) => encodeURIComponent(term).replace(/%20/g, '+')).join('+')
   return `${API.googleBooks}?q=${q}&maxResults=20&printType=books`
-}
-
-/** google hands back a 128px thumbnail; nudging zoom and dropping the page-curl gives a usable cover */
-export function upgradeGoogleCover(raw: string): string {
-  return raw.replace(/^http:/, 'https:').replace(/[?&]edge=curl/, '').replace(/&zoom=\d/, '&zoom=2')
 }
 
 /* ------------------------------ parsers ------------------------------ */
@@ -120,9 +134,10 @@ export function parseGoogleBooks(payload: unknown): CoverCandidate[] {
 
 /* ------------------------------- cache ------------------------------- */
 
-export function coverCacheKey({ title, author }: CoverQuery): string {
+export function coverCacheKey({ title, author, kind }: CoverQuery): string {
   const clean = (value?: string) => (value || '').toLowerCase().replace(/\s+/g, ' ').trim()
-  return `${CACHE_PREFIX}${clean(title)}|${clean(author)}`
+  const prefix = kind && kind !== 'Book' ? `${kind.toLowerCase()}|` : ''
+  return `${CACHE_PREFIX}${prefix}${clean(title)}|${clean(author)}`
 }
 
 export function readCoverCache(key: string, now = Date.now()): CoverCandidate[] | null {
@@ -147,25 +162,9 @@ export type CoverOptions = {
   skipCache?: boolean
 }
 
-/**
- * Ask both indexes at once and merge what came back. Open Library stays first in the
- * result order, so the ranking the tests expect is unchanged — only the wait is shorter.
- * Never throws: a dead network means "no candidates" and the URL field still works.
- */
-export async function findCovers(query: CoverQuery, options: CoverOptions = {}): Promise<CoverCandidate[]> {
-  const title = (query.title || '').trim()
-  if (!title) return []
-
-  const key = coverCacheKey({ title, author: query.author })
-  if (!options.skipCache) {
-    const cached = readCoverCache(key)
-    if (cached) return cached
-  }
-
+async function printCovers(title: string, author: string | undefined, options: CoverOptions): Promise<CoverCandidate[]> {
   const net = options.fetchImpl || netFetch
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT
-  const author = query.author
-
   /* fetchJson never rejects: a refused, broken or hanging request arrives as null */
   const [fromOpenLibrary, fromGoogle] = await Promise.all([
     fetchJson(net, openLibraryUrl({ title, author }), timeoutMs).then(parseOpenLibrary),
@@ -176,6 +175,97 @@ export async function findCovers(query: CoverQuery, options: CoverOptions = {}):
   if (found.length < ENOUGH && fromGoogle.length) {
     const seen = new Set(found.map((cover) => cover.url))
     found = [...found, ...fromGoogle.filter((cover) => !seen.has(cover.url))]
+  }
+  return found
+}
+
+function workToCover(work: ProviderWork): CoverCandidate | null {
+  if (!work.cover) return null
+  return {
+    id: work.key,
+    url: work.cover,
+    thumb: work.thumb || work.cover,
+    title: work.title,
+    author: work.author,
+    year: work.year,
+    source: work.source || 'openlibrary',
+  }
+}
+
+const coversFrom = (works: ProviderWork[]): CoverCandidate[] => works.map(workToCover).filter((cover): cover is CoverCandidate => cover !== null)
+
+function mergeCovers(batches: CoverCandidate[][]): CoverCandidate[] {
+  const seen = new Set<string>()
+  const merged: CoverCandidate[] = []
+  for (const batch of batches) {
+    for (const cover of batch) {
+      if (seen.has(cover.url)) continue
+      seen.add(cover.url)
+      merged.push(cover)
+    }
+  }
+  return merged
+}
+
+async function providerCovers(id: ProviderId, query: CoverQuery, options: CoverOptions): Promise<CoverCandidate[]> {
+  const opts: ProviderOptions = { fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs }
+  switch (id) {
+    case 'anilist': return coversFrom(await anilistSearch(query, opts))
+    case 'tvmaze': return coversFrom(await tvmazeSearch(query, opts))
+    case 'itunes': return coversFrom(await itunesSearch(query, opts))
+    case 'wikipedia': return coversFrom(await wikipediaSearch(query, opts))
+    case 'cheapshark': return coversFrom(await cheapsharkSearch(query, opts))
+    default: return []
+  }
+}
+
+/**
+ * Ask the free indexes for the kind at hand and merge what came back. Print keeps
+ * Open Library first and tops up with Google Books; the other kinds use their own
+ * keyless catalogs. Never throws: a dead network means "no candidates".
+ */
+export async function findCovers(query: CoverQuery, options: CoverOptions = {}): Promise<CoverCandidate[]> {
+  const title = (query.title || '').trim()
+  if (!title) return []
+  const kind = query.kind || 'Book'
+
+  const key = coverCacheKey({ title, author: query.author, kind })
+  if (!options.skipCache) {
+    const cached = readCoverCache(key)
+    if (cached) return cached
+  }
+
+  const ask = { ...query, title, kind }
+  let found: CoverCandidate[] = []
+  if (kind === 'Book' || kind === 'Comic') {
+    found = await printCovers(title, query.author, options)
+  } else if (kind === 'Manga') {
+    const fromAni = await providerCovers('anilist', ask, options)
+    found = fromAni.length >= ENOUGH ? fromAni : mergeCovers([fromAni, await printCovers(title, query.author, options)])
+  } else if (kind === 'Anime') {
+    found = await providerCovers('anilist', ask, options)
+  } else if (kind === 'TV Series') {
+    const [wiki, tv] = await Promise.all([
+      providerCovers('wikipedia', ask, options),
+      providerCovers('tvmaze', ask, options),
+    ])
+    found = mergeCovers([wiki, tv])
+  } else if (kind === 'Movie') {
+    found = await providerCovers('wikipedia', ask, options)
+  } else if (kind === 'Game') {
+    const [wiki, cheap] = await Promise.all([
+      providerCovers('wikipedia', ask, options),
+      providerCovers('cheapshark', ask, options),
+    ])
+    found = mergeCovers([wiki, cheap])
+  } else if (kind === 'Music Album') {
+    const [itunes, wiki] = await Promise.all([
+      providerCovers('itunes', ask, options),
+      providerCovers('wikipedia', ask, options),
+    ])
+    found = mergeCovers([itunes, wiki])
+  } else {
+    found = await printCovers(title, query.author, options)
   }
 
   const results = found.slice(0, MAX_RESULTS)

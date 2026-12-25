@@ -13,7 +13,7 @@
 
 Run locally with `npm run budget` after `npm run build`.
 
-## Observed values (2026-12-17 run; bundle sizes re-measured on the 2026-12-24 build)
+## Observed values (2026-12-17 run; bundle sizes re-measured on the 2026-12-25 build)
 
 | Measurement | Result |
 | --- | --- |
@@ -22,7 +22,7 @@ Run locally with `npm run budget` after `npm run build`.
 | CLS | 0.00057 |
 | INP events > 50 ms | 0 |
 | 400 kbit/s + 150 ms RTT | LCP 844 ms, load 1538 ms |
-| Entry / room / CSS | 306 / 109 / 125 kB raw (97 / 30 / 26 kB gzip) |
+| Entry / room / CSS | 319 / 109 / 125 kB raw (101 / 30 / 26 kB gzip) |
 | Lazy shell panels | RoomPanel 5.4 + 3.0 CSS, SettingsPage 5.8 + 0.5 CSS, ItemSheet 1.3 kB gzip |
 | Post-processing chunk | 19.9 kB gzip; requested only when the room is not lite |
 | three chunk | 191.1 KiB gzip; three.js core plus R3F/drei, whose namespace imports prevent further tree-shaking |
@@ -45,11 +45,14 @@ previous builds on activation and the app shows an **Update** banner when a new 
 
 ## Requests to external services
 
-Open Library and Google Books are queried **in parallel**; Open Library results keep priority in
-the merged list. A single retry happens only when the server answers 429 with `Retry-After`
-(capped at 2 s). Every call gets a local `requestId` for diagnostics; no custom header is sent
-cross-origin. `latencyStats()` keeps p50/p95 in memory and the Settings → Diagnostics panel can
-copy them.
+Print covers query Open Library and Google Books **in parallel**; Open Library results keep
+priority in the merged list. TV series query Wikipedia and TVmaze in parallel, games query
+Wikipedia and CheapShark, and music albums query iTunes and Wikipedia; each pair is merged by
+title. Manga asks AniList first and tops up with Open Library and Google Books
+only when it returns fewer than three covers. A single retry happens only when the server answers
+429 with `Retry-After` (capped at 2 s). Every call gets a local `requestId` for diagnostics; no
+custom header is sent cross-origin. `latencyStats()` keeps p50/p95 in memory and the Settings →
+Diagnostics panel can copy them.
 
 ## Weak devices and slow links
 

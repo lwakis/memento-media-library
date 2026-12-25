@@ -40,9 +40,25 @@ afterEach(() => {
 })
 
 describe('the automatic lookup', () => {
-  it('offers nothing at all for a film', () => {
-    const { container } = render(<DetailLookup draft={{ title: 'Interstellar', kind: 'Movie' }} kind="Movie" onFill={vi.fn()} />)
-    expect(container).toBeEmptyDOMElement()
+  it('fills a film from Wikipedia', async () => {
+    const fetchMock = vi.fn(async (_url: string) => reply({ query: { pages: {
+      1: {
+        pageid: 1, index: 1, title: 'Inception',
+        extract: 'Inception is a 2010 science fiction heist film written and directed by Christopher Nolan.',
+        pageprops: { 'wikibase-shortdesc': '2010 film by Christopher Nolan' },
+        thumbnail: { source: 'https://upload.wikimedia.org/inception.jpg' },
+      },
+    } } }))
+    vi.stubGlobal('fetch', fetchMock)
+    const { onFill } = type({ title: 'Inception', kind: 'Movie' }, 'Movie')
+
+    await waitFor(() => expect(onFill).toHaveBeenCalled())
+    expect(onFill.mock.calls[0][0]).toMatchObject({
+      creator: 'Christopher Nolan', year: '2010', genre: 'Science fiction heist',
+      detail: expect.stringContaining('Inception is a 2010'), cover: 'https://upload.wikimedia.org/inception.jpg',
+    })
+    expect(onFill.mock.calls[0][0].pages).toBeUndefined()
+    expect(String(fetchMock.mock.calls[0][0])).toContain('en.wikipedia.org')
   })
 
   it('says nothing until the title has actually changed', async () => {
@@ -124,15 +140,16 @@ describe('the automatic lookup', () => {
     const fetchMock = stub({ docs: [] })
     type({ title: 'Nothing At All' })
 
-    expect(await screen.findByText(/nothing on open library for “nothing at all”/i)).toBeInTheDocument()
+    expect(await screen.findByText(/nothing found for “nothing at all”/i)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /try again/i }))
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    /* Open Library and the Google Books fallback are both asked again */
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4))
   })
 
   it('keeps quiet and keeps working when the network is down', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
     const { onFill } = type({ title: 'Piranesi' })
-    expect(await screen.findByText(/nothing on open library/i)).toBeInTheDocument()
+    expect(await screen.findByText(/nothing found for/i)).toBeInTheDocument()
     expect(onFill).not.toHaveBeenCalled()
   })
 
@@ -174,7 +191,7 @@ describe('the isbn shortcut', () => {
   it('falls silent when the barcode is unknown', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply({})))
     const { onFill } = type({ isbn: '9780143127797' })
-    await waitFor(() => expect(screen.getByText(/Nothing on Open Library/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/Nothing found for/)).toBeInTheDocument())
     expect(onFill).not.toHaveBeenCalled()
   })
 })

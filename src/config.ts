@@ -26,6 +26,11 @@ export const API = {
   openLibraryIsbn: text('VITE_OPENLIBRARY_ISBN', 'https://openlibrary.org/api/books'),
   openLibraryCovers: text('VITE_OPENLIBRARY_COVERS', 'https://covers.openlibrary.org'),
   googleBooks: text('VITE_GOOGLE_BOOKS', 'https://www.googleapis.com/books/v1/volumes'),
+  anilist: text('VITE_ANILIST', 'https://graphql.anilist.co'),
+  tvmaze: text('VITE_TVMAZE', 'https://api.tvmaze.com'),
+  itunes: text('VITE_ITUNES', 'https://itunes.apple.com'),
+  wikipedia: text('VITE_WIKIPEDIA', 'https://en.wikipedia.org/w/api.php'),
+  cheapshark: text('VITE_CHEAPSHARK', 'https://www.cheapshark.com/api/1.0'),
 } as const
 
 export const LIMITS = {
