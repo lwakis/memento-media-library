@@ -167,7 +167,7 @@ npm run docs:check
 ```
 
 - **66 suites / 1013 tests** run in jsdom through Vitest and Testing Library.
-- **Coverage** is measured with V8 and gated in `vite.config.ts` at 95% statements, 95% lines, 90% branches and 90% functions, with tighter floors for `src/lib` (100% functions), `src/components` (100% functions, 85% branches) and `src/data` (100% on every count). The current run reports **96.15% statements, 90.45% branches, 96.35% functions and 98.87% lines**.
+- **Coverage** is measured with V8 and gated in `vite.config.ts` at 95% statements, 95% lines, 90% branches and 90% functions, with tighter floors for `src/lib` (100% functions), `src/components` (100% functions, 85% branches) and `src/data` (100% on every count). The current run reports **96.15% statements, 90.46% branches, 96.35% functions and 98.87% lines**.
 - **40 Playwright scenarios** exercise the real browser bundle, including accessibility, corrupted storage, offline cache, scale, performance and visual baselines.
 - **Bundle budgets** are enforced in CI: shell JS ≤ 170 KiB gzip, CSS ≤ 30 KiB gzip, and room chunks ≤ 320 KiB gzip each.
 - **Documentation consistency** is checked by `npm run docs:check`: every public copy must match its source, quoted UI labels must exist in the dictionary, and the service worker must be stamped.
