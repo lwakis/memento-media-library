@@ -68,7 +68,7 @@ Read [docs/architecture.md](docs/architecture.md) first. In short:
 
 ## Pull request checklist
 
-- [ ] `npm run check` is green (build + 65 suites + coverage thresholds).
+- [ ] `npm run check` is green (build + 66 suites + coverage thresholds).
 - [ ] `npm run test:e2e` passes if the change affects navigation, data or the Settings flows.
 - [ ] The README and the relevant `docs/` page are updated.
 - [ ] A short line is added to `CHANGELOG.md` under **Unreleased**.

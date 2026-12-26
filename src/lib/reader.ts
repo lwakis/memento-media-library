@@ -1,9 +1,9 @@
 import { KEYS } from './keys'
 import { readJson, writeJson } from './storage'
 
-export type ReaderTheme = 'paper' | 'sepia' | 'dark'
+export type ReaderTheme = 'paper' | 'sepia' | 'dark' | 'night' | 'green'
 export type ReaderFit = 'width' | 'page' | 'original'
-export type ReaderFont = 'serif' | 'sans'
+export type ReaderFont = 'serif' | 'sans' | 'literary' | 'mono'
 export type ReaderWidth = 'narrow' | 'wide'
 export type ReaderDirection = 'ltr' | 'rtl'
 
@@ -37,7 +37,8 @@ export const READER_DEFAULT: ReaderSettings = {
   autoAdvance: 0,
 }
 
-const THEMES: ReaderTheme[] = ['paper', 'sepia', 'dark']
+const THEMES: ReaderTheme[] = ['paper', 'sepia', 'dark', 'night', 'green']
+const FONTS: ReaderFont[] = ['serif', 'sans', 'literary', 'mono']
 const FITS: ReaderFit[] = ['width', 'page', 'original']
 
 function clamp(value: number, min: number, max: number): number {
@@ -53,7 +54,7 @@ export function readReaderSettings(): ReaderSettings {
   const lineHeight = typeof raw.lineHeight === 'number' && Number.isFinite(raw.lineHeight)
     ? Math.round(clamp(raw.lineHeight, 1.4, 2.2) * 100) / 100
     : READER_DEFAULT.lineHeight
-  const font = raw.font === 'sans' ? 'sans' : 'serif'
+  const font = typeof raw.font === 'string' && FONTS.includes(raw.font as ReaderFont) ? raw.font as ReaderFont : READER_DEFAULT.font
   const width = raw.width === 'wide' ? 'wide' : 'narrow'
   const justify = raw.justify === true
   const direction = raw.direction === 'rtl' ? 'rtl' : 'ltr'
@@ -71,9 +72,8 @@ export function saveReaderSettings(settings: ReaderSettings): boolean {
 }
 
 export function nextReaderTheme(theme: ReaderTheme): ReaderTheme {
-  if (theme === 'paper') return 'sepia'
-  if (theme === 'sepia') return 'dark'
-  return 'paper'
+  const index = THEMES.indexOf(theme)
+  return THEMES[(index + 1) % THEMES.length]
 }
 
 export function stepReaderSize(size: number, delta: number): number {

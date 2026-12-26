@@ -15,6 +15,8 @@ const IMAGE_HOSTS = [
 /* cover art is disposable; do not let a long-lived install grow without bound */
 const COVER_TTL = 7 * 24 * 60 * 60 * 1000
 const COVER_MAX = 200
+/* external art must never hold up local chunks when the network is slow or gone */
+const EXTERNAL_TIMEOUT = 3000
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -80,6 +82,11 @@ async function coverAge(request, cached) {
 self.addEventListener('fetch', (event) => {
   const request = event.request
   if (request.method !== 'GET') return
+  /* while the shell is being precached, let the page fetch directly instead of waiting on the cache */
+  if (self.registration.installing) {
+    event.respondWith(fetch(request))
+    return
+  }
   const url = new URL(request.url)
 
   const external = url.origin !== self.location.origin
@@ -108,8 +115,17 @@ self.addEventListener('fetch', (event) => {
         const at = await coverAge(request, cached)
         if (at && Date.now() - at > COVER_TTL) usable = undefined
       }
-      const network = fresh(request, name).catch(() => usable || cached)
-      return usable || network
+      if (usable) {
+        if (external) event.waitUntil(fresh(request, name).catch(() => {}))
+        return usable
+      }
+      const network = fresh(request, name).catch(() => cached || Response.error())
+      if (!external) return network
+      const timed = Promise.race([
+        network,
+        new Promise<Response>((_, reject) => setTimeout(() => reject(new Error('timeout')), EXTERNAL_TIMEOUT)),
+      ]).catch(() => cached || Response.error())
+      return timed
     }),
   )
 })

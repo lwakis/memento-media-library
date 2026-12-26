@@ -33,7 +33,7 @@ All persistent state is in `localStorage`, written through `src/lib/storage.ts`.
 | `memento-room-presets` | `RoomPreset[]` JSON | `App` | `roomPresets.ts` | Saved room looks (capped at 12). |
 | `memento-a11y` | `A11y` JSON | `App` | `a11y.ts` | High-contrast and easy-reading switches. |
 | `memento-search-history` | `string[]` JSON | `App` | `searchHistory.ts` | Recent searches (capped at 12). |
-| `memento-reader` | `ReaderSettings` JSON | `MediaViewer` | `reader.ts` | Reader theme (`paper`/`sepia`/`dark`), text size (80–160), line height (1.4–2.2), font (`serif`/`sans`), width (`narrow`/`wide`), justification, direction (`ltr`/`rtl`), fit (`width`/`page`/`original`), two-page spread, standalone first page (`coverOffset`), vertical scroll (`vertical`) and auto-advance seconds. |
+| `memento-reader` | `ReaderSettings` JSON | `MediaViewer` | `reader.ts` | Reader theme (`paper`/`sepia`/`dark`/`night`/`green`), text size (80–160), line height (1.4–2.2), font (`serif`/`sans`/`literary`/`mono`), width (`narrow`/`wide`), justification, direction (`ltr`/`rtl`), fit (`width`/`page`/`original`), two-page spread, standalone first page (`coverOffset`), vertical scroll (`vertical`) and auto-advance seconds. |
 | `memento-reading` | `ReadingStates` JSON | `MediaViewer` | `reader.ts` | Per item and source: chapter, scroll ratio, page, playback time, track id and bookmarks. |
 
 Cover and lookup responses are cached under `memento.covers.*`, `memento.works.*`, `memento.desc.*` and `memento.isbn.*` in `src/lib/jsonCache.ts`, with a seven-day TTL (`VITE_CACHE_TTL_DAYS`). All four prefixes are removed by Clear local data.

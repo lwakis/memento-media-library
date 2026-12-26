@@ -171,6 +171,7 @@ export function RoomScene({
   onMoveItem,
   onDragChange,
   weather = 'off',
+  turntable = false,
   sitting = false,
   hour,
   season,
@@ -201,6 +202,8 @@ export function RoomScene({
   onDragChange?: (dragging: boolean) => void
   /** what the sound is doing — rain on the window follows the sound of rain */
   weather?: 'off' | 'rain' | 'fire' | 'vinyl' | 'cafe' | 'forest'
+  /** a record is playing in the room, so the turntable stands out */
+  turntable?: boolean
   sitting?: boolean
   hour?: number
   season?: Season
@@ -229,7 +232,7 @@ export function RoomScene({
       <Lighting config={config} rain={rain} hour={roomHour} dim={focusDim} />
       <Room config={config} rain={rain} weather={weather} hour={roomHour} season={roomSeason} accents={accents} onWindow={onWindow} />
       {weather === 'fire' && <Hearth position={[2.32, 0, 0.42]} />}
-      {weather === 'vinyl' && <Turntable position={[2.12, 0, 0.95]} />}
+      {(weather === 'vinyl' || turntable) && <Turntable position={[2.12, 0, 0.95]} />}
       <CabinetRun
         items={items}
         config={config}
@@ -297,6 +300,7 @@ function Room3D({
   onMoveItem,
   onDragChange,
   weather = 'off',
+  turntable = false,
   sitting = false,
   hour,
   season,
@@ -330,6 +334,8 @@ function Room3D({
   onDragChange?: (dragging: boolean) => void
   /** rain outside follows the room's sound */
   weather?: 'off' | 'rain' | 'fire' | 'vinyl' | 'cafe' | 'forest'
+  /** a record is playing in the room, so the turntable stands out */
+  turntable?: boolean
   /** the camera has settled into the chair */
   sitting?: boolean
   hour?: number
@@ -439,6 +445,7 @@ function Room3D({
         onMoveItem={onMoveItem}
         onDragChange={onDragChange}
         weather={weather}
+        turntable={turntable}
         sitting={sitting}
         hour={hour}
         season={season}

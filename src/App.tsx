@@ -13,6 +13,7 @@ import { DetailFacts } from './components/DetailFacts'
 import { RoomBoundary } from './components/RoomBoundary'
 import { RoomLoading } from './components/RoomLoading'
 import { AmbiencePlayer } from './components/AmbiencePlayer'
+import { RoomPlayer } from './components/RoomPlayer'
 import { RoomList } from './components/RoomList'
 import { RoomTour } from './components/RoomTour'
 import { FocusPill } from './components/FocusPill'
@@ -113,7 +114,7 @@ import {
   Home, Library, MoreHorizontal, Plus, Settings,
   SlidersHorizontal, Sparkles, Star, TrendingUp, X, Pencil, Trash2, LayoutGrid, PanelLeftClose, Compass,
   PanelLeftOpen, Layers3, BookMarked, Armchair, Sun, Moon, RotateCcw, Camera, EyeOff, Eye, Timer,
-  CalendarDays, Quote, AlertTriangle, Keyboard, Square, CheckSquare, ListFilter, Command, List, Play
+  CalendarDays, Quote, AlertTriangle, Keyboard, Square, CheckSquare, ListFilter, Command, List, Play, Disc3
 } from 'lucide-react'
 
 
@@ -206,6 +207,8 @@ function AppInner() {
  const selected=useMemo(()=>items.find(i=>i.id===selectedId)??null,[items,selectedId])
  const [viewerId,setViewerId]=useState<string|null>(null)
  const viewerItem=useMemo(()=>items.find(i=>i.id===viewerId)??null,[items,viewerId])
+ const [roomPlayerId,setRoomPlayerId]=useState<string|null>(null)
+ const roomPlayerItem=useMemo(()=>items.find(i=>i.id===roomPlayerId)??null,[items,roomPlayerId])
  const setSelected=(next:Item|null)=>setSelectedId(next?next.id:null)
  /* the hash is the address: the screen, the search and the kind all live in it */
  const [route,setRoute]=useState(()=>parseHash(typeof window!=='undefined'?window.location.hash:''))
@@ -218,6 +221,10 @@ function AppInner() {
    else window.location.hash=hash
    setRoute(parseHash(hash))
  },[])
+ const openRoomPlayer=useCallback((item:Item)=>{setViewerId(null);setSelectedId(null);setRoomPlayerId(item.id);navigate('The Room')},[navigate])
+ useEffect(()=>{
+   if(page!=='The Room'&&roomPlayerId)setRoomPlayerId(null)
+ },[page,roomPlayerId])
  useEffect(()=>{
    const onHash=()=>setRoute(parseHash(window.location.hash))
    window.addEventListener('hashchange',onHash)
@@ -542,7 +549,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    setOnboarding(true)
    setItems([]);setShelves([]);setRoomConfig(DEFAULT_ROOM);setTheme('light');setGoal(readGoal());setBackup(false)
    setLang('en');setScale(100);setTrash([]);setViews([]);setSnapshotAt('');setSnapshots([]);setWishlist([]);setProfiles([]);setFocusLog([]);setChallenges([]);setRoomLooks([]);setA11y({contrast:false,readable:false});setHistory([])
-   setModal(null);setSelected(null);setViewerId(null);setActiveShelf('')
+   setModal(null);setSelected(null);setViewerId(null);setRoomPlayerId(null);setActiveShelf('')
    notify(t('Local data cleared — this browser is empty again'))
  }
  const askClearLocal=()=>{
@@ -707,7 +714,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    setShelves(prev=>prev.map(s=>({...s,ids:s.ids.filter(x=>x!==id)})))
    const next=pushTrash(trash,[item],before,item.title)
    setTrash(next);saveTrash(next)
-   setSelected(null);setViewerId(null)
+   setSelected(null);setViewerId(null);setRoomPlayerId(null)
    notify(t('Removed from your archive'),{label:t('Undo'),run:()=>{setItems(prev=>prev.some(i=>i.id===id)?prev:[item,...prev]);setShelves(before);setTrash(trash);saveTrash(trash)}})
  }
  const openNewShelf=()=>{setShelfEdit(null);setNewShelfName('');setShelfDesc('');setModal('shelf')}
@@ -735,7 +742,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
  const openFill=()=>{setPickQuery('');setModal('fill')}
  const pickMatches=useMemo(()=>items.filter(i=>`${i.title} ${i.creator}`.toLowerCase().includes(pickQuery.toLowerCase())),[items,pickQuery])
  const toggleOnShelf=(id:string)=>{const shelf=currentShelf;if(!shelf)return;setShelves(prev=>prev.map(s=>s.id===shelf.id?{...s,ids:s.ids.includes(id)?s.ids.filter(x=>x!==id):[...s.ids,id]}:s))}
- const doRestoreSample=()=>{setItems(normalizeItems(initialItems));setStatusFilter('All');setShelves(starterShelves);setActiveShelf('bookshelf');setPeek(null);setSelected(null);setQuery('');setKindFilter('All');setModal(null);setSample(false);notify(t('Sample archive restored'))}
+ const doRestoreSample=()=>{setItems(normalizeItems(initialItems));setStatusFilter('All');setShelves(starterShelves);setActiveShelf('bookshelf');setPeek(null);setSelected(null);setRoomPlayerId(null);setQuery('');setKindFilter('All');setModal(null);setSample(false);notify(t('Sample archive restored'))}
  const restoreSample=()=>{
    if(items.length===0){doRestoreSample();return}
    setConfirm({title:t('Restore the sample archive?'),body:t('Your current archive and shelves will be replaced by the sample collection. Export first if you want to keep them.'),confirmLabel:t('Restore sample'),danger:true,onConfirm:doRestoreSample})
@@ -899,7 +906,8 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
     <UpdateBanner open={updateReady} onReload={applyUpdate} onDismiss={()=>setUpdateReady(false)}/>
    <div className={`page-scroll ${page==='The Room'?'room-scroll':''}`}>
     {page==='The Room'&&<div className={`room-page ${items.length===0?'is-empty':''} ${photo?'photo-mode':''} ${customizing?'panel-open':''} ${sitting?'sitting':''} ${zen?'zen':''} ${windowPeek?'peeking':''}`}>{items.length===0&&<FirstRun onAdd={openAdd} onRestore={restoreSample}/>}
-      <RoomBoundary><Suspense fallback={<RoomLoading/>}><Room3D hour={Math.round(roomHour*12)/12} onPurr={onPurr} onWindow={onWindow} peeking={windowPeek} items={items} config={roomConfig} shelves={shelves} onOpen={itemClick} activeShelf={activeShelf} sheetOpen={customizing} focusShelf={focusShelf} focusItem={peek??selected?.id??null} onClearFocus={onClearFocus} onMoveProp={onMoveProp} onMoveBook={moveBook} onMoveItem={moveItem} onDragChange={onDragChange} focusDim={focusDim} weather={ambience} sitting={sitting} lite={roomLite} software={softwareRoom}/></Suspense></RoomBoundary>
+      <RoomBoundary><Suspense fallback={<RoomLoading/>}><Room3D hour={Math.round(roomHour*12)/12} onPurr={onPurr} onWindow={onWindow} peeking={windowPeek} items={items} config={roomConfig} shelves={shelves} onOpen={itemClick} activeShelf={activeShelf} sheetOpen={customizing} focusShelf={focusShelf} focusItem={peek??selected?.id??null} onClearFocus={onClearFocus} onMoveProp={onMoveProp} onMoveBook={moveBook} onMoveItem={moveItem} onDragChange={onDragChange} focusDim={focusDim} weather={ambience} turntable={!!roomPlayerItem} sitting={sitting} lite={roomLite} software={softwareRoom}/></Suspense></RoomBoundary>
+      {roomPlayerItem&&<RoomPlayer item={roomPlayerItem} autoPlay onClose={()=>setRoomPlayerId(null)} onOpenViewer={()=>{setRoomPlayerId(null);setViewerId(roomPlayerItem.id)}} onProgress={percent=>{setItems(prev=>prev.map(i=>i.id===roomPlayerItem.id?{...i,progress:Math.max(0,Math.min(100,Math.round(percent)))}:i))}}/>}
       {roomList&&<RoomList shelves={shelves} items={items} onOpen={item=>{setRoomList(false);itemClick(item)}} onClose={()=>setRoomList(false)}/>}
       <div className={`room-hud ${peek?'peeking':''}`}>
         <div className="sr-only" role="status" aria-live="polite">{shelfSpoken}</div>
@@ -1018,8 +1026,8 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
      const page=pageFromProgress(patch.progress,counted.total)
      patchItem({...patch,pages:openItem.pages.replace(/\d+/,String(page))})
    } else patchItem(patch)
- }}/>}<Readings item={openItem} onChange={next=>setItems(prev=>prev.map(entry=>entry.id===next.id?next:entry))} notify={notify}/><NotesPanel notes={openItem.notes} onChange={next=>patchItem({notes:next})} items={items} onOpen={item=>setSelectedId(item.id)}/><DetailFacts item={openItem} shelf={shelfOf(openItem.id)?.name}/>{statusLog(openItem).length>0&&<div className="status-history"><span className="eyebrow">{t('STATUS HISTORY')}</span>{statusLog(openItem).slice(-5).reverse().map((entry,idx)=><div key={`${entry.at}-${idx}`}><b>{t(entry.status)}</b><span>{new Date(entry.at).toLocaleDateString()}</span></div>)}</div>}<div className="quick-actions"><button className="outline-btn" onClick={()=>toggleWishItem(openItem)}>{wishlist.some(w=>w.id===openItem.id)?t('In the wishlist'):t('Add to wishlist')}</button><button className="outline-btn" onClick={()=>bumpProgress(openItem,10)}>{t('+10 pages')}</button><button className="outline-btn" onClick={()=>bumpProgress(openItem,100-(openItem.progress??0))}>{t('Mark finished')}</button></div><div className="detail-actions">{openItem.media?.length?<button className="add-btn media-open-btn" onClick={()=>setViewerId(openItem.id)}><Play size={14}/> {t(viewerActionLabel(viewerModeFor(openItem.media)))}</button>:null}<button className="outline-btn find-btn" onClick={()=>findOnShelf(openItem)}><Armchair size={14}/> {t('Find on the shelf')}</button><button className="outline-btn" onClick={()=>showOnShelf(openItem)}><Library size={14}/> {shelfOf(openItem.id)?t('Show on My Shelves'):`${t('Add to')} ${shelves[0]?.name??t('a shelf')}`}</button><button className="outline-btn" onClick={()=>startEdit(openItem)}><Pencil size={14}/> {t('Edit details')}</button><button className="danger-btn" onClick={()=>removeItem(openItem.id)}><Trash2 size={14}/> {t('Remove')}</button></div></div></div></div>}
-  {viewerItem&&<Suspense fallback={null}><MediaViewer item={viewerItem} onClose={()=>setViewerId(null)} onProgress={percent=>{setItems(prev=>prev.map(i=>i.id===viewerItem.id?{...i,progress:Math.max(0,Math.min(100,Math.round(percent)))}:i))}}/></Suspense>}
+ }}/>}<Readings item={openItem} onChange={next=>setItems(prev=>prev.map(entry=>entry.id===next.id?next:entry))} notify={notify}/><NotesPanel notes={openItem.notes} onChange={next=>patchItem({notes:next})} items={items} onOpen={item=>setSelectedId(item.id)}/><DetailFacts item={openItem} shelf={shelfOf(openItem.id)?.name}/>{statusLog(openItem).length>0&&<div className="status-history"><span className="eyebrow">{t('STATUS HISTORY')}</span>{statusLog(openItem).slice(-5).reverse().map((entry,idx)=><div key={`${entry.at}-${idx}`}><b>{t(entry.status)}</b><span>{new Date(entry.at).toLocaleDateString()}</span></div>)}</div>}<div className="quick-actions"><button className="outline-btn" onClick={()=>toggleWishItem(openItem)}>{wishlist.some(w=>w.id===openItem.id)?t('In the wishlist'):t('Add to wishlist')}</button><button className="outline-btn" onClick={()=>bumpProgress(openItem,10)}>{t('+10 pages')}</button><button className="outline-btn" onClick={()=>bumpProgress(openItem,100-(openItem.progress??0))}>{t('Mark finished')}</button></div><div className="detail-actions">{openItem.media?.length?<button className="add-btn media-open-btn" onClick={()=>setViewerId(openItem.id)}><Play size={14}/> {t(viewerActionLabel(viewerModeFor(openItem.media)))}</button>:null}{openItem.media?.length&&viewerModeFor(openItem.media)==='audio'?<button className="outline-btn" onClick={()=>openRoomPlayer(openItem)}><Disc3 size={14}/> {t('Listen in the room')}</button>:null}<button className="outline-btn find-btn" onClick={()=>findOnShelf(openItem)}><Armchair size={14}/> {t('Find on the shelf')}</button><button className="outline-btn" onClick={()=>showOnShelf(openItem)}><Library size={14}/> {shelfOf(openItem.id)?t('Show on My Shelves'):`${t('Add to')} ${shelves[0]?.name??t('a shelf')}`}</button><button className="outline-btn" onClick={()=>startEdit(openItem)}><Pencil size={14}/> {t('Edit details')}</button><button className="danger-btn" onClick={()=>removeItem(openItem.id)}><Trash2 size={14}/> {t('Remove')}</button></div></div></div></div>}
+  {viewerItem&&<Suspense fallback={null}><MediaViewer item={viewerItem} onClose={()=>setViewerId(null)} onListenInRoom={()=>openRoomPlayer(viewerItem)} onProgress={percent=>{setItems(prev=>prev.map(i=>i.id===viewerItem.id?{...i,progress:Math.max(0,Math.min(100,Math.round(percent)))}:i))}}/></Suspense>}
   {sheet==='shelf'||sheet==='fill'?<SheetModal sheet={sheet} leaving={modalView.leaving} formRef={formRef} onClose={()=>setModal(null)} shelfEdit={shelfEdit} shelfName={newShelfName} onShelfName={setNewShelfName} shelfDesc={shelfDesc} onShelfDesc={setShelfDesc} onSaveShelf={saveShelf} pickQuery={pickQuery} onPickQuery={setPickQuery} currentShelf={currentShelf} pickMatches={pickMatches} onToggleOnShelf={toggleOnShelf} items={items}/>:sheet?<Suspense fallback={null}><ItemSheet key={`${sheet}-${sheetInitial.id??'new'}`} sheet={sheet} initial={sheetInitial} leaving={modalView.leaving} formRef={formRef} onClose={()=>setModal(null)} items={items} scanSupported={scanSupported} onSave={saveItem} onOpenDupe={item=>{setModal(null);setSelected(item)}} notify={(text,tone)=>notify(text,undefined,tone??'info')}/></Suspense>:null}
   {!online&&<div className="offline-pill" role="status">{t('Offline — covers come from the cache, the archive works as usual')}</div>}
   {showDiagnostics&&<div className="modal-backdrop" onClick={()=>setShowDiagnostics(false)}><div role="dialog" aria-modal="true" aria-label={t('Diagnostics')} className="form-modal diagnostics-modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>{t('Diagnostics')}</h2><button className="close-btn" aria-label={t('Close')} onClick={()=>setShowDiagnostics(false)}><X size={20}/></button></div><pre>{JSON.stringify(diagnosticsPayload(true),null,2)}</pre><button className="outline-btn" onClick={copyDiagnostics}>{t('Copy diagnostics')}</button></div></div>}

@@ -105,53 +105,33 @@ function wavDataUrl(seconds = 2, frequency = 440) {
   return dataUrl(buffer, 'audio/wav')
 }
 
-function escapeXml(text) {
-  return text.replace(/[<>&"']/g, (char) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[char]))
-}
-
-function mangaPage(number) {
-  const ink = '#1b1714'
-  const layouts = [
-    [[40, 40, 720, 300], [40, 360, 350, 360], [410, 360, 350, 360], [40, 740, 720, 420]],
-    [[40, 40, 350, 520], [410, 40, 350, 250], [410, 310, 350, 250], [40, 580, 720, 580]],
-    [[40, 40, 720, 250], [40, 310, 720, 250], [40, 580, 350, 580], [410, 580, 350, 580]],
-    [[40, 40, 350, 350], [410, 40, 350, 350], [40, 410, 720, 350], [40, 780, 720, 380]],
-  ]
-  const panels = layouts[(number - 1) % layouts.length]
-  const art = panels.map(([x, y, w, h], index) => {
-    const kind = (number + index) % 4
-    let detail = ''
-    if (kind === 0) {
-      detail = Array.from({ length: 14 }, (_, i) => `<line x1="${x + 12}" y1="${y + 18 + i * (h / 16)}" x2="${x + w - 12}" y2="${y + 8 + i * (h / 18)}" stroke="${ink}" stroke-width="1" opacity=".18"/>`).join('')
-    } else if (kind === 1) {
-      detail = `<circle cx="${x + w * 0.5}" cy="${y + h * 0.45}" r="${Math.min(w, h) * 0.22}" fill="none" stroke="${ink}" stroke-width="3"/><circle cx="${x + w * 0.5}" cy="${y + h * 0.45}" r="${Math.min(w, h) * 0.1}" fill="${ink}"/>`
-    } else if (kind === 2) {
-      detail = `<path d="M ${x + 20} ${y + h - 20} L ${x + w * 0.35} ${y + h * 0.35} L ${x + w * 0.55} ${y + h * 0.55} L ${x + w * 0.75} ${y + h * 0.25} L ${x + w - 20} ${y + h - 20} Z" fill="${ink}" opacity=".82"/>`
-    } else {
-      detail = `<path d="M ${x + 20} ${y + 20} Q ${x + w * 0.5} ${y + h * 0.1} ${x + w - 20} ${y + 20}" fill="none" stroke="${ink}" stroke-width="2"/><path d="M ${x + 20} ${y + h - 20} Q ${x + w * 0.5} ${y + h * 0.9} ${x + w - 20} ${y + h - 20}" fill="none" stroke="${ink}" stroke-width="2"/>`
-    }
-    return `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fffdf8" stroke="${ink}" stroke-width="4"/>${detail}</g>`
-  }).join('')
-  const bubbles = [
-    { x: 500, y: 100, text: 'DON' },
-    { x: 120, y: 430, text: '...' },
-    { x: 520, y: 700, text: 'GOOO' },
-    { x: 120, y: 900, text: 'SHHH' },
-  ]
-  const bubbleSvg = bubbles.map(({ x, y, text }) => `<g><ellipse cx="${x}" cy="${y}" rx="86" ry="42" fill="#fffdf8" stroke="${ink}" stroke-width="3"/><text x="${x}" y="${y + 9}" text-anchor="middle" font-family="Georgia, serif" font-size="28" font-weight="700" fill="${ink}">${escapeXml(text)}</text></g>`).join('')
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200"><rect width="800" height="1200" fill="#f6f1e7"/>${art}${bubbleSvg}<text x="760" y="1180" text-anchor="end" font-family="Georgia, serif" font-size="22" fill="${ink}">${number}</text></svg>`
-}
-
 function epubBuffer() {
   const chapters = [
-    ['The Lantern', 'The lighthouse had stood at the edge of the map for as long as anyone could remember. Its keeper kept a ledger of every ship that passed, and every ship that did not.'],
-    ['The Map Room', 'Behind the lamp room was a smaller room lined with charts. Some showed coastlines that no longer existed. Others showed coastlines that had not yet been drawn.'],
-    ['A Quiet Tide', 'On the nights when the sea was still, the keeper read the charts aloud. The words settled over the water like a second, gentler light.'],
-    ['The Last Light', 'When the lamp went dark, the ledger was still open. The last line was not a ship, but a name: the one the keeper had been waiting for.'],
+    ['The Lantern', [
+      'The lighthouse had stood at the edge of the map for as long as anyone could remember. Its keeper kept a ledger of every ship that passed, and every ship that did not.',
+      'The lamp was lit at dusk and trimmed at midnight, and in between the keeper listened to the sea as though it might say something new.',
+      'Sailors said the light could be seen from three days out, a small gold pin in the dark. The keeper had never seen it from the water. He only knew the stairs, the oil, the glass, and the long habit of looking out.',
+      'On the wall beside the door hung a chart of the coast, drawn by a hand that had not been steady. Some of the names had faded. The keeper had learned to read the empty spaces.',
+    ]],
+    ['The Map Room', [
+      'Behind the lamp room was a smaller room lined with charts. Some showed coastlines that no longer existed. Others showed coastlines that had not yet been drawn.',
+      'The keeper kept a brass compass on the table and a cup that was always half full. In the morning the cup was cold. In the evening it was cold again.',
+      'One chart had been folded so many times that the creases had become a kind of road. The keeper followed it with a finger whenever the fog came in.',
+    ]],
+    ['A Quiet Tide', [
+      'On the nights when the sea was still, the keeper read the charts aloud. The words settled over the water like a second, gentler light.',
+      'The gulls slept on the rail. The bell in the tower hung silent. Even the wind seemed to be listening, and the keeper read a little softer for its sake.',
+      'He had been told once that a quiet sea was a sea holding its breath. He did not know if that was true. He only knew that the ledger filled more slowly on those nights.',
+    ]],
+    ['The Last Light', [
+      'When the lamp went dark, the ledger was still open. The last line was not a ship, but a name: the one the keeper had been waiting for.',
+      'He climbed the stairs without hurrying. The glass was cold under his hand. Beyond it the horizon had begun to pale, and somewhere below a door opened and closed.',
+      'The chart on the wall stirred in the draft. The keeper turned the page, wrote the date, and left the lamp unlit for the first time in forty years.',
+    ]],
   ]
-  const chapterFiles = chapters.map(([title, body], index) => ({
+  const chapterFiles = chapters.map(([title, paragraphs], index) => ({
     name: `OEBPS/ch${index + 1}.xhtml`,
-    data: `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>${title}</title></head><body><h1>${title}</h1><p>${body}</p><p>${body}</p></body></html>`,
+    data: `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>${title}</title></head><body><h1>${title}</h1>${paragraphs.map((paragraph) => `<p>${paragraph}</p>`).join('')}</body></html>`,
   }))
   const nav = `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol>${chapters.map(([title], index) => `<li><a href="ch${index + 1}.xhtml">${title}</a></li>`).join('')}</ol></nav></body></html>`
   const opf = `<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>The Lantern at the Edge of the Map</dc:title><dc:creator>Mira Vale</dc:creator><dc:language>en</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>${chapters.map((_, index) => `<item id="ch${index + 1}" href="ch${index + 1}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${chapters.map((_, index) => `<itemref idref="ch${index + 1}"/>`).join('')}</spine></package>`
@@ -176,6 +156,14 @@ async function waitForServer(url, timeout = 30000) {
   throw new Error(`Preview server did not start at ${url}`)
 }
 
+async function waitForImages(page, minimum = 1, timeout = 15000, selector = 'img') {
+  await page.waitForFunction(({ min, selector }) => {
+    const images = Array.from(document.querySelectorAll(selector)).filter((img) => /^(https?:|data:)/.test(img.src))
+    if (!images.length) return true
+    return images.slice(0, min).every((img) => img.complete && img.naturalWidth > 0)
+  }, { min: minimum, selector }, { timeout }).catch(() => {})
+}
+
 async function main() {
   mkdirSync(outDir, { recursive: true })
   const tempDir = mkdtempSync(join(tmpdir(), 'memento-shots-'))
@@ -183,23 +171,28 @@ async function main() {
   const browser = await chromium.launch({ executablePath: findChromium() })
   try {
     await waitForServer(base)
-    const art = await browser.newPage({ viewport: { width: 800, height: 1200 }, deviceScaleFactor: 1 })
-    const pageBuffers = []
-    for (let i = 1; i <= 8; i += 1) {
-      await art.setContent(`<style>html,body{margin:0;background:#f6f1e7}svg{display:block;width:800px;height:1200px}</style>${mangaPage(i)}`)
-      const file = join(tempDir, `page-${i}.png`)
-      await art.screenshot({ path: file, type: 'png' })
-      pageBuffers.push(readFileSync(file))
-    }
-    await art.close()
-    const cbz = zipStore(pageBuffers.map((data, index) => ({ name: `${String(index + 1).padStart(2, '0')}.png`, data })))
+    const mangaDir = join(root, 'scripts', 'assets', 'manga')
+    const pageBuffers = readdirSync(mangaDir)
+      .filter((name) => /^page-\d+\.jpg$/.test(name))
+      .sort()
+      .map((name) => readFileSync(join(mangaDir, name)))
+    const cbz = zipStore(pageBuffers.map((data, index) => ({ name: `${String(index + 1).padStart(2, '0')}.jpg`, data })))
     const epub = epubBuffer()
-    const audio = [wavDataUrl(2, 330), wavDataUrl(2, 392), wavDataUrl(2, 440)]
+    const audio = [wavDataUrl(10, 330), wavDataUrl(10, 392), wavDataUrl(10, 440)]
 
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, serviceWorkers: 'block' })
+    const coverHosts = new Set([
+      'covers.openlibrary.org', 'image.tmdb.org', 'coverartarchive.org',
+      'upload.wikimedia.org', 'thumb.wikimedia.org', 'is1-ssl.mzstatic.com',
+      'images.unsplash.com', 'books.google.com', 'books.google.ru', 'i.imgur.com',
+    ])
     await context.route('**/*', (routeRequest) => {
       const url = routeRequest.request().url()
       if (url.startsWith(base) || url.startsWith('data:') || url.startsWith('blob:')) return routeRequest.continue()
+      try {
+        const host = new URL(url).hostname
+        if (coverHosts.has(host) || host === 'archive.org' || host.endsWith('.archive.org')) return routeRequest.continue()
+      } catch { /* ignore malformed urls */ }
       return routeRequest.abort()
     })
     await context.addInitScript(() => {
@@ -219,7 +212,11 @@ async function main() {
           for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value)
         }, extra)
       }
-      await next.goto(url, { waitUntil: 'commit' })
+      try {
+        await next.goto(url, { waitUntil: 'commit', timeout: 15000 })
+      } catch {
+        await next.goto(url, { waitUntil: 'commit', timeout: 30000 })
+      }
       return next
     }
 
@@ -231,7 +228,20 @@ async function main() {
       const item = items.find((entry) => entry.id === id)
       if (item) item.media = media
     }
-    attach('berserk', [{ id: 'shot-manga', name: 'Berserk Vol. 1.cbz', mime: 'application/zip', size: cbz.length, role: 'comic', storage: 'url', url: dataUrl(cbz, 'application/zip'), addedAt: '2026-01-01' }])
+    const manga = items.find((entry) => entry.id === 'berserk')
+    if (manga) {
+      manga.title = 'Hokusai Manga, Vol. 1'
+      manga.creator = 'Katsushika Hokusai'
+      manga.year = '1814'
+      manga.cover = dataUrl(readFileSync(join(mangaDir, 'cover.jpg')), 'image/jpeg')
+      manga.genre = 'Manga'
+      manga.detail = 'Sketches and studies from the master of ukiyo-e.'
+    }
+    const interstellar = items.find((entry) => entry.id === 'interstellar')
+    if (interstellar) interstellar.cover = 'https://upload.wikimedia.org/wikipedia/en/b/bc/Interstellar_film_poster.jpg'
+    const blade = items.find((entry) => entry.id === 'blade')
+    if (blade) blade.cover = 'https://upload.wikimedia.org/wikipedia/en/9/9b/Blade_Runner_2049_poster.png'
+    attach('berserk', [{ id: 'shot-manga', name: 'Hokusai Manga, Vol. 1.cbz', mime: 'application/zip', size: cbz.length, role: 'comic', storage: 'url', url: dataUrl(cbz, 'application/zip'), addedAt: '2026-01-01' }])
     attach('dune', [{ id: 'shot-epub', name: 'The Lantern.epub', mime: 'application/epub+zip', size: epub.length, role: 'epub', storage: 'url', url: dataUrl(epub, 'application/epub+zip'), addedAt: '2026-01-01' }])
     attach('ram', [
       { id: 'shot-a1', name: '01 Touch.wav', mime: 'audio/wav', size: 0, role: 'audio', storage: 'url', url: audio[0], addedAt: '2026-01-01' },
@@ -242,7 +252,8 @@ async function main() {
     await setup.close()
 
     const room = await openPage(`${base}/?shot=room#/room`)
-    await room.waitForTimeout(2500)
+    await room.waitForTimeout(3500)
+    await room.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {})
     const roomCanvas = await room.locator('.room-page canvas').count()
     if (roomCanvas) await room.screenshot({ path: join(outDir, 'room.png') })
     else {
@@ -256,6 +267,7 @@ async function main() {
 
     const library = await openPage(`${base}/?shot=library#/library`)
     await library.waitForSelector('.media-card')
+    await waitForImages(library, 10, 30000, '.media-card img')
     await library.waitForTimeout(600)
     await library.screenshot({ path: join(outDir, 'library.png') })
     await library.close()
@@ -263,6 +275,7 @@ async function main() {
 
     const dark = await openPage(`${base}/?shot=dark#/library`, { 'memento-theme': 'dark' })
     await dark.waitForSelector('.media-card')
+    await waitForImages(dark, 10, 30000, '.media-card img')
     await dark.waitForTimeout(600)
     await dark.screenshot({ path: join(outDir, 'library-dark.png') })
     await dark.close()
@@ -289,6 +302,11 @@ async function main() {
     await epubPage.waitForSelector('.media-toc-list')
     await epubPage.waitForTimeout(400)
     await epubPage.screenshot({ path: join(outDir, 'reader-epub.png') })
+    await epubPage.getByRole('button', { name: 'Close panel' }).click()
+    await epubPage.getByRole('button', { name: 'Reader settings', exact: true }).click()
+    await epubPage.waitForSelector('.media-panel')
+    await epubPage.waitForTimeout(300)
+    await epubPage.screenshot({ path: join(outDir, 'reader-book-settings.png') })
     await epubPage.close()
     console.log('captured reader-epub')
 
@@ -299,12 +317,17 @@ async function main() {
       }),
     })
     await mangaShot.waitForSelector('.media-card')
-    await mangaShot.locator('.media-card', { hasText: 'Berserk, Vol. 1' }).first().click()
+    await mangaShot.locator('.media-card', { hasText: 'Hokusai Manga, Vol. 1' }).first().click()
     await mangaShot.getByRole('button', { name: 'Read', exact: true }).click()
     await mangaShot.waitForSelector('.media-comic')
     await mangaShot.getByRole('button', { name: 'Next', exact: true }).click()
     await mangaShot.waitForTimeout(500)
     await mangaShot.screenshot({ path: join(outDir, 'reader-manga.png') })
+    await mangaShot.getByRole('button', { name: 'Reader settings', exact: true }).click()
+    await mangaShot.waitForSelector('.media-panel')
+    await mangaShot.waitForTimeout(300)
+    await mangaShot.screenshot({ path: join(outDir, 'reader-manga-settings.png') })
+    await mangaShot.getByRole('button', { name: 'Close panel' }).click()
     await mangaShot.getByRole('button', { name: 'Pages', exact: true }).click()
     await mangaShot.waitForSelector('.media-page-grid')
     await mangaShot.waitForTimeout(400)
@@ -322,7 +345,18 @@ async function main() {
     await playerPage.locator('.media-card', { hasText: 'Random Access Memories' }).first().click()
     await playerPage.getByRole('button', { name: 'Listen', exact: true }).click()
     await playerPage.waitForSelector('.media-playlist')
-    await playerPage.waitForTimeout(500)
+    await playerPage.locator('.media-viewer').getByRole('button', { name: 'Listen in the room', exact: true }).click()
+    await playerPage.waitForSelector('.room-player')
+    await playerPage.waitForSelector('.room-page canvas', { timeout: 15000 }).catch(() => {})
+    await playerPage.waitForTimeout(2500)
+    await playerPage.waitForFunction(() => {
+      const img = document.querySelector('.room-player-disc img')
+      return !img || (img.complete && img.naturalWidth > 0)
+    }, null, { timeout: 8000 }).catch(() => {})
+    const playButton = playerPage.locator('.room-player').getByRole('button', { name: 'Play', exact: true })
+    if (await playButton.count()) await playButton.click()
+    await playerPage.mouse.move(20, 20)
+    await playerPage.waitForTimeout(800)
     await playerPage.screenshot({ path: join(outDir, 'player.png') })
     await playerPage.close()
     console.log('captured player')
@@ -339,9 +373,13 @@ async function main() {
         justify: false, direction: 'rtl', spread: false, coverOffset: false, vertical: false, autoAdvance: 0,
       }),
     })
-    await phone.goto(`${base}/?shot=mobile#/library?kind=Manga`, { waitUntil: 'commit' })
+    try {
+      await phone.goto(`${base}/?shot=mobile#/library?kind=Manga`, { waitUntil: 'commit', timeout: 15000 })
+    } catch {
+      await phone.goto(`${base}/?shot=mobile#/library?kind=Manga`, { waitUntil: 'commit', timeout: 30000 })
+    }
     await phone.waitForSelector('.media-card')
-    await phone.locator('.media-card', { hasText: 'Berserk, Vol. 1' }).first().click()
+    await phone.locator('.media-card', { hasText: 'Hokusai Manga, Vol. 1' }).first().click()
     await phone.getByRole('button', { name: 'Read', exact: true }).click()
     await phone.waitForSelector('.media-comic')
     await phone.getByRole('button', { name: 'Next', exact: true }).click()

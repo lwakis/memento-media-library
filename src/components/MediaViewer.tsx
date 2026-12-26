@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type TouchEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import {
-  Bookmark, ChevronLeft, ChevronRight, Download, ExternalLink, Grid, Keyboard, List, Loader2, Maximize, Minimize,
+  Bookmark, ChevronLeft, ChevronRight, Disc3, Download, ExternalLink, Grid, Keyboard, List, Loader2, Maximize, Minimize,
   Minus, Pause, Play, Plus, Repeat, Repeat1, RotateCw, Search, Settings, Shuffle, SkipBack, SkipForward, Trash2,
   Volume2, VolumeX, X, ZoomIn, ZoomOut,
 } from 'lucide-react'
@@ -13,7 +13,7 @@ import { parseEpub, type EpubBook, type EpubTocEntry } from '../lib/epub'
 import { parseComicArchive, type ComicPage } from '../lib/comic'
 import {
   addReaderBookmark, comicRange, countWords, findTextMatches, formatClock, markdownToHtml, nextReaderFit, nextReaderTheme,
-  normalizeComicIndex, plainTextFromHtml, plainTextToHtml, readReaderSettings, readReadingState, readingKey, readingMinutes,
+  normalizeComicIndex, plainTextFromHtml, plainTextToHtml, READER_DEFAULT, readReaderSettings, readReadingState, readingKey, readingMinutes,
   removeReaderBookmark, saveReaderSettings, saveReadingState, stepReaderSize, type ReaderBookmark, type ReaderDirection,
   type ReaderFit, type ReaderFont, type ReaderSettings, type ReaderTheme, type ReaderWidth, type ReadingState,
 } from '../lib/reader'
@@ -22,6 +22,21 @@ type LoadedSource = { attachment: MediaAttachment; url: string; blob?: Blob }
 type ProgressHandler = (percent: number) => void
 type Panel = 'contents' | 'search' | 'bookmarks' | 'settings' | 'shortcuts' | null
 type SearchResult = { key: string; title: string; snippet: string; count?: number; chapterIndex?: number; index?: number }
+
+const READER_THEMES: ReaderTheme[] = ['paper', 'sepia', 'dark', 'night', 'green']
+const READER_THEME_LABELS: Record<ReaderTheme, string> = { paper: 'Paper', sepia: 'Sepia', dark: 'Dark', night: 'Night', green: 'Green' }
+const READER_FONTS: { value: ReaderFont; label: string }[] = [
+  { value: 'serif', label: 'Serif' },
+  { value: 'sans', label: 'Sans' },
+  { value: 'literary', label: 'Literary' },
+  { value: 'mono', label: 'Monospace' },
+]
+const READER_FONT_STACKS: Record<ReaderFont, string> = {
+  serif: "Georgia, 'Times New Roman', serif",
+  sans: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+  literary: "'Playfair Display', Georgia, 'Times New Roman', serif",
+  mono: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+}
 
 function ViewerError({ text, onClose }: { text: string; onClose: () => void }) {
   return (
@@ -44,35 +59,54 @@ function PanelShell({ title, onClose, children }: { title: string; onClose: () =
   )
 }
 
-function ReaderSettingsPanel({ settings, mode, onChange, onClose }: {
+function ReaderSettingsPanel({ settings, mode, onChange, onReset, onClose }: {
   settings: ReaderSettings
   mode: MediaViewerMode | null
   onChange: (patch: Partial<ReaderSettings>) => void
+  onReset: () => void
   onClose: () => void
 }) {
   const textMode = mode === 'epub' || mode === 'text'
   const visualMode = mode === 'comic' || mode === 'image'
   const mangaMode = settings.direction === 'rtl' && settings.spread && settings.coverOffset && !settings.vertical
+  const setDirection = (direction: ReaderDirection) => {
+    if (direction === 'ltr' && mangaMode) onChange({ direction, spread: false, coverOffset: false })
+    else onChange({ direction })
+  }
+  const directionButtons = (
+    <div className="media-segmented" role="group" aria-label={t('Reading direction')}>
+      <button type="button" className={settings.direction === 'ltr' ? 'on' : ''} aria-pressed={settings.direction === 'ltr'} onClick={() => setDirection('ltr')}>{t('Left to right')}</button>
+      <button type="button" className={settings.direction === 'rtl' ? 'on' : ''} aria-pressed={settings.direction === 'rtl'} onClick={() => setDirection('rtl')}>{t('Right to left')}</button>
+    </div>
+  )
   return (
     <PanelShell title={t('Reader settings')} onClose={onClose}>
-      <div className="media-setting-group">
-        <span className="media-setting-label">{t('Theme')}</span>
-        <div className="media-segmented">
-          {(['paper', 'sepia', 'dark'] as ReaderTheme[]).map((theme) => (
+      <section className="media-setting-section">
+        <h3 className="media-setting-heading">{t('Background')}</h3>
+        <div className="media-theme-swatches" role="group" aria-label={t('Background')}>
+          {READER_THEMES.map((theme) => (
             <button
               key={theme}
               type="button"
-              className={settings.theme === theme ? 'on' : ''}
+              className={`media-theme-swatch theme-${theme} ${settings.theme === theme ? 'on' : ''}`.trim()}
               aria-pressed={settings.theme === theme}
               onClick={() => onChange({ theme })}
             >
-              {t(theme === 'paper' ? 'Paper' : theme === 'sepia' ? 'Sepia' : 'Dark')}
+              <span className="media-theme-dot" aria-hidden="true" />
+              {t(READER_THEME_LABELS[theme])}
             </button>
           ))}
         </div>
-      </div>
+      </section>
       {textMode && (
-        <>
+        <section className="media-setting-section">
+          <h3 className="media-setting-heading">{t('Text')}</h3>
+          <label className="media-setting">
+            <span>{t('Font')}</span>
+            <select value={settings.font} onChange={(event) => onChange({ font: event.target.value as ReaderFont })}>
+              {READER_FONTS.map((font) => <option key={font.value} value={font.value}>{t(font.label)}</option>)}
+            </select>
+          </label>
           <label className="media-setting">
             <span>{t('Text size')}</span>
             <input type="range" min={80} max={160} step={10} value={settings.size} onChange={(event) => onChange({ size: Number(event.target.value) })} />
@@ -82,13 +116,6 @@ function ReaderSettingsPanel({ settings, mode, onChange, onClose }: {
             <span>{t('Line height')}</span>
             <input type="range" min={1.4} max={2.2} step={0.1} value={settings.lineHeight} onChange={(event) => onChange({ lineHeight: Number(event.target.value) })} />
             <small>{settings.lineHeight.toFixed(1)}</small>
-          </label>
-          <label className="media-setting">
-            <span>{t('Font')}</span>
-            <select value={settings.font} onChange={(event) => onChange({ font: event.target.value as ReaderFont })}>
-              <option value="serif">{t('Serif')}</option>
-              <option value="sans">{t('Sans')}</option>
-            </select>
           </label>
           <label className="media-setting">
             <span>{t('Text width')}</span>
@@ -101,24 +128,24 @@ function ReaderSettingsPanel({ settings, mode, onChange, onClose }: {
             <input type="checkbox" checked={settings.justify} onChange={(event) => onChange({ justify: event.target.checked })} />
             <span>{t('Justify text')}</span>
           </label>
-        </>
+        </section>
       )}
       {visualMode && (
-        <>
-          <label className="media-setting">
-            <span>{t('Page fit')}</span>
-            <select value={settings.fit} onChange={(event) => onChange({ fit: event.target.value as ReaderFit })}>
-              <option value="width">{t('Fit width')}</option>
-              <option value="page">{t('Fit page')}</option>
-              <option value="original">{t('Original size')}</option>
-            </select>
-          </label>
+        <section className="media-setting-section">
+          <h3 className="media-setting-heading">{t('Comics and manga')}</h3>
+          <div className="media-setting-group">
+            <span className="media-setting-label">{t('Reading direction')}</span>
+            {directionButtons}
+          </div>
+          <div className="media-setting-group">
+            <span className="media-setting-label">{t('Page layout')}</span>
+            <div className="media-segmented" role="group" aria-label={t('Page layout')}>
+              <button type="button" className={!settings.spread ? 'on' : ''} aria-pressed={!settings.spread} disabled={settings.vertical} onClick={() => onChange({ spread: false })}>{t('Single page')}</button>
+              <button type="button" className={settings.spread ? 'on' : ''} aria-pressed={settings.spread} disabled={settings.vertical} onClick={() => onChange({ spread: true })}>{t('Two-page spread')}</button>
+            </div>
+          </div>
           <label className="media-check">
-            <input type="checkbox" checked={settings.spread} disabled={settings.vertical} onChange={(event) => onChange({ spread: event.target.checked })} />
-            <span>{t('Two-page spread')}</span>
-          </label>
-          <label className="media-check">
-            <input type="checkbox" checked={settings.coverOffset} disabled={settings.vertical} onChange={(event) => onChange({ coverOffset: event.target.checked })} />
+            <input type="checkbox" checked={settings.coverOffset} disabled={settings.vertical || !settings.spread} onChange={(event) => onChange({ coverOffset: event.target.checked })} />
             <span>{t('First page alone')}</span>
           </label>
           <label className="media-check">
@@ -135,6 +162,15 @@ function ReaderSettingsPanel({ settings, mode, onChange, onClose }: {
             />
             <span>{t('Manga mode')}</span>
           </label>
+          <p className="media-panel-note">{t('Manga mode reads right to left with a two-page spread and a standalone cover. Choose Left to right for standard reading.')}</p>
+          <label className="media-setting">
+            <span>{t('Page fit')}</span>
+            <select value={settings.fit} onChange={(event) => onChange({ fit: event.target.value as ReaderFit })}>
+              <option value="width">{t('Fit width')}</option>
+              <option value="page">{t('Fit page')}</option>
+              <option value="original">{t('Original size')}</option>
+            </select>
+          </label>
           <label className="media-setting">
             <span>{t('Auto-advance')}</span>
             <select value={settings.autoAdvance} onChange={(event) => onChange({ autoAdvance: Number(event.target.value) })}>
@@ -145,17 +181,18 @@ function ReaderSettingsPanel({ settings, mode, onChange, onClose }: {
             </select>
           </label>
           <p className="media-panel-note">{t('Tap left or right to turn pages, center to hide controls.')}</p>
-        </>
+        </section>
       )}
-      {(textMode || visualMode) && (
-        <label className="media-setting">
-          <span>{t('Reading direction')}</span>
-          <select value={settings.direction} onChange={(event) => onChange({ direction: event.target.value as ReaderDirection })}>
-            <option value="ltr">{t('Left to right')}</option>
-            <option value="rtl">{t('Right to left')}</option>
-          </select>
-        </label>
+      {textMode && (
+        <section className="media-setting-section">
+          <h3 className="media-setting-heading">{t('Reading settings')}</h3>
+          <div className="media-setting-group">
+            <span className="media-setting-label">{t('Reading direction')}</span>
+            {directionButtons}
+          </div>
+        </section>
       )}
+      <button type="button" className="outline-btn media-reset" onClick={onReset}>{t('Reset settings')}</button>
     </PanelShell>
   )
 }
@@ -1123,7 +1160,7 @@ function LinkView({ sources }: { sources: LoadedSource[] }) {
   )
 }
 
-export function MediaViewer({ item, onClose, onProgress }: { item: Item; onClose: () => void; onProgress?: ProgressHandler }) {
+export function MediaViewer({ item, onClose, onProgress, onListenInRoom }: { item: Item; onClose: () => void; onProgress?: ProgressHandler; onListenInRoom?: () => void }) {
   const media = useMemo(() => item.media ?? [], [item.media])
   const declaredMode = useMemo(() => viewerModeFor(media), [media])
   const [sources, setSources] = useState<LoadedSource[]>([])
@@ -1515,11 +1552,12 @@ export function MediaViewer({ item, onClose, onProgress }: { item: Item; onClose
         : mode === 'text' ? textSources
           : []
 
-  const themeLabel = settings.theme === 'paper' ? 'Paper' : settings.theme === 'sepia' ? 'Sepia' : 'Dark'
+  const themeLabel = READER_THEME_LABELS[settings.theme]
   const style = {
     '--reader-scale': settings.size / 100,
     '--reader-line-height': settings.lineHeight,
-    '--reader-font': settings.font === 'sans' ? "system-ui, -apple-system, 'Segoe UI', sans-serif" : "Georgia, 'Times New Roman', serif",
+    '--reader-font': READER_FONT_STACKS[settings.font],
+    '--reader-heading-font': settings.font === 'sans' || settings.font === 'mono' ? 'inherit' : "'Playfair Display', Georgia, serif",
     '--reader-width': settings.width === 'wide' ? '960px' : '720px',
     '--reader-justify': settings.justify ? 'justify' : 'left',
     '--reader-direction': settings.direction,
@@ -1540,6 +1578,9 @@ export function MediaViewer({ item, onClose, onProgress }: { item: Item; onClose
             <select aria-label={t('Source')} value={selected?.attachment.id ?? ''} onChange={(event) => setSelectedId(event.target.value)}>
               {pickerSources.map((source) => <option key={source.attachment.id} value={source.attachment.id}>{source.attachment.name}</option>)}
             </select>
+          )}
+          {mode === 'audio' && onListenInRoom && (
+            <button type="button" className="media-tool" onClick={onListenInRoom}><Disc3 size={14} /><span>{t('Listen in the room')}</span></button>
           )}
           {(mode === 'epub' || mode === 'text') && (
             <>
@@ -1564,7 +1605,7 @@ export function MediaViewer({ item, onClose, onProgress }: { item: Item; onClose
             <button type="button" className="media-tool" aria-label={t('Bookmarks')} aria-pressed={panel === 'bookmarks'} onClick={() => openPanel('bookmarks')}><Bookmark size={14} /></button>
           )}
           {(mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image') && (
-            <button type="button" className="media-tool" aria-label={t('Reader settings')} aria-pressed={panel === 'settings'} onClick={() => openPanel('settings')}><Settings size={14} /></button>
+            <button type="button" className="media-tool" aria-label={t('Reader settings')} aria-pressed={panel === 'settings'} onClick={() => openPanel('settings')}><Settings size={14} /><span>{t('Settings')}</span></button>
           )}
           {selected && (
             <a className="media-tool" href={selected.url} download={selected.attachment.name} aria-label={t('Download file')} title={t('Download file')}><Download size={14} /></a>
@@ -1706,7 +1747,7 @@ export function MediaViewer({ item, onClose, onProgress }: { item: Item; onClose
         />
       )}
       {panel === 'settings' && (
-        <ReaderSettingsPanel settings={settings} mode={mode} onChange={updateSettings} onClose={() => setPanel(null)} />
+        <ReaderSettingsPanel settings={settings} mode={mode} onChange={updateSettings} onReset={() => updateSettings(READER_DEFAULT)} onClose={() => setPanel(null)} />
       )}
       {panel === 'shortcuts' && <ShortcutsPanel mode={mode} onClose={() => setPanel(null)} />}
     </Dialog>

@@ -36,6 +36,33 @@ describe('own media in the archive', () => {
     await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
   })
 
+  it('opens the room player from an audio object and keeps the room in view', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    try {
+      const item: Item = {
+        id: 'own-record', title: 'My Record', kind: 'Music Album', creator: 'Me', year: '2026', cover: '', spine: '#9b7955',
+        status: 'In rotation', rating: 0, detail: '', genre: 'Test', date: 'Jan 01', color: '#9b7955',
+        media: [{ id: 'a1', name: '01.mp3', mime: 'audio/mpeg', size: 0, role: 'audio', storage: 'url', url: 'https://example.com/01.mp3', addedAt: '2026-01-01' }],
+      }
+      localStorage.setItem('memento-items', JSON.stringify([item]))
+      const user = userEvent.setup()
+      render(<App />)
+      await user.click(within(document.querySelector('.sidebar') as HTMLElement).getByRole('button', { name: 'Library' }))
+      await user.click(screen.getByRole('button', { name: /My Record/ }))
+      const detail = screen.getByRole('dialog', { name: 'My Record' })
+      await user.click(within(detail).getByRole('button', { name: 'Listen in the room' }))
+      const player = await screen.findByRole('region', { name: 'Room player' })
+      expect(window.location.hash).toBe('#/room')
+      expect(within(player).getByText('My Record')).toBeInTheDocument()
+      expect(within(player).getByText('01.mp3')).toBeInTheDocument()
+      await waitFor(() => expect(play).toHaveBeenCalled())
+    } finally {
+      play.mockRestore()
+      pause.mockRestore()
+    }
+  })
+
   it('saves a direct source attached in the add form', async () => {
     const onSave = vi.fn()
     render(

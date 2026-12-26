@@ -27,8 +27,19 @@ describe('reader settings', () => {
     expect(readReaderSettings()).toEqual(settings)
   })
 
+  it('keeps the extra backgrounds and fonts', () => {
+    const settings = {
+      ...READER_DEFAULT, theme: 'night' as const, font: 'literary' as const,
+    }
+    expect(saveReaderSettings(settings)).toBe(true)
+    expect(readReaderSettings()).toEqual(settings)
+    expect(readReaderSettings().font).toBe('literary')
+    localStorage.setItem(KEYS.reader, JSON.stringify({ theme: 'green', font: 'mono' }))
+    expect(readReaderSettings()).toMatchObject({ theme: 'green', font: 'mono' })
+  })
+
   it('repairs a broken or out-of-range saved choice', () => {
-    localStorage.setItem(KEYS.reader, JSON.stringify({ theme: 'neon', size: 999, fit: 'weird', lineHeight: 9, font: 'mono', width: 'huge', justify: 'yes', direction: 'up', spread: 1, autoAdvance: 99 }))
+    localStorage.setItem(KEYS.reader, JSON.stringify({ theme: 'neon', size: 999, fit: 'weird', lineHeight: 9, font: 'comic', width: 'huge', justify: 'yes', direction: 'up', spread: 1, autoAdvance: 99 }))
     expect(readReaderSettings()).toEqual({ ...READER_DEFAULT, size: 160, lineHeight: 2.2, autoAdvance: 30 })
     localStorage.setItem(KEYS.reader, JSON.stringify({ theme: 'sepia', size: 10, fit: 'page', lineHeight: 0.2, autoAdvance: -4 }))
     expect(readReaderSettings()).toEqual({ ...READER_DEFAULT, theme: 'sepia', size: 80, fit: 'page', lineHeight: 1.4, autoAdvance: 0 })
@@ -41,7 +52,9 @@ describe('reader settings', () => {
   it('cycles themes, fits and clamps text size and line height', () => {
     expect(nextReaderTheme('paper')).toBe('sepia')
     expect(nextReaderTheme('sepia')).toBe('dark')
-    expect(nextReaderTheme('dark')).toBe('paper')
+    expect(nextReaderTheme('dark')).toBe('night')
+    expect(nextReaderTheme('night')).toBe('green')
+    expect(nextReaderTheme('green')).toBe('paper')
     expect(nextReaderFit('width')).toBe('page')
     expect(nextReaderFit('page')).toBe('original')
     expect(nextReaderFit('original')).toBe('width')
