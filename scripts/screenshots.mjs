@@ -172,6 +172,7 @@ async function main() {
   try {
     await waitForServer(base)
     const mangaDir = join(root, 'scripts', 'assets', 'manga')
+    const coverDir = join(root, 'scripts', 'assets', 'covers')
     const pageBuffers = readdirSync(mangaDir)
       .filter((name) => /^page-\d+\.jpg$/.test(name))
       .sort()
@@ -203,10 +204,17 @@ async function main() {
       localStorage.setItem('memento-font-scale', '100')
       localStorage.setItem('memento-last-export', '2026-03-14T09:00:00.000Z')
     })
-    const openPage = async (url, extra = {}) => {
+    const openPage = async (url, extra = {}, abortExternal = false) => {
       const next = await context.newPage()
       await next.clock.setFixedTime(new Date('2026-03-14T09:00:00'))
       await next.emulateMedia({ reducedMotion: 'reduce' })
+      if (abortExternal) {
+        await next.route('**/*', (routeRequest) => {
+          const target = routeRequest.request().url()
+          if (target.startsWith(base) || target.startsWith('data:') || target.startsWith('blob:')) return routeRequest.continue()
+          return routeRequest.abort()
+        })
+      }
       if (Object.keys(extra).length) {
         await next.addInitScript((entries) => {
           for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value)
@@ -237,10 +245,21 @@ async function main() {
       manga.genre = 'Manga'
       manga.detail = 'Sketches and studies from the master of ukiyo-e.'
     }
-    const interstellar = items.find((entry) => entry.id === 'interstellar')
-    if (interstellar) interstellar.cover = 'https://upload.wikimedia.org/wikipedia/en/b/bc/Interstellar_film_poster.jpg'
-    const blade = items.find((entry) => entry.id === 'blade')
-    if (blade) blade.cover = 'https://upload.wikimedia.org/wikipedia/en/9/9b/Blade_Runner_2049_poster.png'
+    const localCovers = {
+      dune: ['dune.jpg', 'image/jpeg'],
+      hobbit: ['hobbit.jpg', 'image/jpeg'],
+      '1984': ['1984.jpg', 'image/jpeg'],
+      namewind: ['namewind.jpg', 'image/jpeg'],
+      vagabond: ['vagabond.jpg', 'image/jpeg'],
+      vinland: ['vinland.jpg', 'image/jpeg'],
+      chainsaw: ['chainsaw.jpg', 'image/jpeg'],
+      interstellar: ['interstellar.jpg', 'image/jpeg'],
+      blade: ['blade.jpg', 'image/jpeg'],
+    }
+    for (const [id, [file, mime]] of Object.entries(localCovers)) {
+      const item = items.find((entry) => entry.id === id)
+      if (item) item.cover = dataUrl(readFileSync(join(coverDir, file)), mime)
+    }
     attach('berserk', [{ id: 'shot-manga', name: 'Hokusai Manga, Vol. 1.cbz', mime: 'application/zip', size: cbz.length, role: 'comic', storage: 'url', url: dataUrl(cbz, 'application/zip'), addedAt: '2026-01-01' }])
     attach('dune', [{ id: 'shot-epub', name: 'The Lantern.epub', mime: 'application/epub+zip', size: epub.length, role: 'epub', storage: 'url', url: dataUrl(epub, 'application/epub+zip'), addedAt: '2026-01-01' }])
     attach('ram', [
@@ -293,7 +312,7 @@ async function main() {
         theme: 'sepia', size: 100, fit: 'width', lineHeight: 1.75, font: 'serif', width: 'narrow',
         justify: false, direction: 'ltr', spread: false, coverOffset: false, vertical: false, autoAdvance: 0,
       }),
-    })
+    }, true)
     await epubPage.waitForSelector('.media-card')
     await epubPage.locator('.media-card', { hasText: 'Dune' }).first().click()
     await epubPage.getByRole('button', { name: 'Read', exact: true }).click()
@@ -315,7 +334,7 @@ async function main() {
         theme: 'paper', size: 100, fit: 'page', lineHeight: 1.75, font: 'serif', width: 'narrow',
         justify: false, direction: 'rtl', spread: true, coverOffset: true, vertical: false, autoAdvance: 0,
       }),
-    })
+    }, true)
     await mangaShot.waitForSelector('.media-card')
     await mangaShot.locator('.media-card', { hasText: 'Hokusai Manga, Vol. 1' }).first().click()
     await mangaShot.getByRole('button', { name: 'Read', exact: true }).click()
@@ -340,7 +359,7 @@ async function main() {
         theme: 'paper', size: 100, fit: 'width', lineHeight: 1.75, font: 'serif', width: 'narrow',
         justify: false, direction: 'ltr', spread: false, coverOffset: false, vertical: false, autoAdvance: 0,
       }),
-    })
+    }, true)
     await playerPage.waitForSelector('.media-card')
     await playerPage.locator('.media-card', { hasText: 'Random Access Memories' }).first().click()
     await playerPage.getByRole('button', { name: 'Listen', exact: true }).click()
@@ -363,6 +382,11 @@ async function main() {
 
     const phone = await context.newPage()
     await phone.setViewportSize({ width: 390, height: 844 })
+    await phone.route('**/*', (routeRequest) => {
+      const url = routeRequest.request().url()
+      if (url.startsWith(base) || url.startsWith('data:') || url.startsWith('blob:')) return routeRequest.continue()
+      return routeRequest.abort()
+    })
     await phone.clock.setFixedTime(new Date('2026-03-14T09:00:00'))
     await phone.emulateMedia({ reducedMotion: 'reduce' })
     await phone.addInitScript((entries) => {
