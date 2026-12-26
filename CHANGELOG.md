@@ -7,7 +7,7 @@ All notable changes to Memento are documented here. The format follows [Keep a C
 
 - **Listen in the room** moves an audio album out of the full-screen player into a compact vinyl player over the 3D room. The turntable appears beside the shelves, the record spins while the track plays, and the full player is one click away. The object card also offers the action directly for audio objects.
 - New `src/components/RoomPlayer.tsx` with play/pause, previous/next, seek, shuffle, repeat, volume/mute, remembered position and progress reporting; `Room3D` accepts a `turntable` prop so the record player can stand in the room without changing the ambience.
-- README screenshots now use real covers, public-domain Hokusai Manga pages and a room-visible vinyl player; the screenshot script waits for visible covers, retries navigation and blocks the service worker so external art cannot hold up the capture.
+- README screenshots now use real covers, public-domain Hokusai Manga pages and a room-visible vinyl player; the Home page screenshot shows real recommendation covers (Arrival, Blade Runner, Children of Time, Solaris), and the screenshot script waits for visible covers, retries navigation and blocks the service worker so external art cannot hold up the capture.
 
 ### Added — your own copy: reader and player
 
