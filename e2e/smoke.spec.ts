@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { consoleErrors, seed } from './helpers'
+import { consoleErrors, seed, stubExternal } from './helpers'
+
+test.use({ serviceWorkers: 'block' })
 
 const ROUTES = [
   ['#/home', 'A home for'],
@@ -10,6 +12,7 @@ const ROUTES = [
 ]
 
 test('every route loads from a direct address without console errors', async ({ page }) => {
+  await stubExternal(page)
   await seed(page, { 'memento-onboarding': 'done', 'memento-tour': 'done' })
   const errors = consoleErrors(page)
   for (const [route, text] of ROUTES) {
@@ -37,6 +40,7 @@ test('filters and sort survive a reload', async ({ page }) => {
 })
 
 test('adding an object works in a real browser', async ({ page }) => {
+  await stubExternal(page)
   await seed(page, { 'memento-onboarding': 'done', 'memento-tour': 'done' })
   await page.goto('/#/library')
   await page.getByRole('button', { name: 'Add to archive' }).first().click()

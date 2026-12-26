@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { seed } from './helpers'
+import { seed, stubExternal } from './helpers'
+
+test.use({ serviceWorkers: 'block' })
 
 test.beforeEach(async ({ page }) => {
   await seed(page, {
@@ -36,6 +38,7 @@ test('About and the goal card are translated, not left in English', async ({ pag
 })
 
 test('settings, notes and the room speak Russian', async ({ page }) => {
+  await stubExternal(page)
   await page.goto('/#/settings')
   await expect(page.getByText('Язык интерфейса')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Очистить данные' })).toBeVisible()
@@ -43,13 +46,13 @@ test('settings, notes and the room speak Russian', async ({ page }) => {
   expect(settingsHeads.join(' ').replace(/ISBN/g, '')).not.toMatch(/[A-Za-z]{3,}/)
 
   await page.goto('/#/notes')
-  await expect(page.locator('.notes-page h1')).toContainText('Всё, что вы')
-  await expect(page.locator('.notes-summary')).toContainText('СОХРАНЁННЫХ ЗАМЕТОК')
+  await expect(page.locator('.notes-page h1')).toContainText('Всё, что вы', { timeout: 20000 })
+  await expect(page.locator('.notes-summary')).toContainText('СОХРАНЁННЫХ ЗАМЕТОК', { timeout: 20000 })
 
   await page.goto('/#/room')
   await page.getByRole('button', { name: 'Настроить' }).click()
   const panel = page.locator('.customize-panel')
-  await expect(panel).toContainText('СДЕЛАЙТЕ ПО-СВОЕМУ')
+  await expect(panel).toContainText('СДЕЛАЙТЕ ПО-СВОЕМУ', { timeout: 20000 })
   const tabs = await panel.getByRole('tab').allTextContents()
   expect(tabs.join(' ')).not.toMatch(/[A-Za-z]{3,}/)
 })

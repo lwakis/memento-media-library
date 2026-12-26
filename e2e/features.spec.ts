@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { consoleErrors, seed } from './helpers'
+import { consoleErrors, seed, stubExternal } from './helpers'
+
+test.use({ serviceWorkers: 'block' })
 
 /* The sprint's features touch platform APIs — share target, Web Crypto, file handlers,
    the clipboard — that a jsdom test can only imitate. These run in a real browser. */
@@ -19,6 +21,7 @@ async function openApp(page: Page, hash = '#/home'): Promise<void> {
 }
 
 test('a shared link opens as a draft and leaves the address clean', async ({ page }) => {
+  await stubExternal(page)
   await seed(page, { 'memento-onboarding': 'done', 'memento-tour': 'done' })
   await page.goto('/?title=Dune&text=Frank%20Herbert&url=https%3A%2F%2Fexample.com%2Fdune#/home')
   await expect(page.getByLabel('Title')).toHaveValue('Dune')
