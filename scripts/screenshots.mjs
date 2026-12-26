@@ -255,6 +255,10 @@ async function main() {
       chainsaw: ['chainsaw.jpg', 'image/jpeg'],
       interstellar: ['interstellar.jpg', 'image/jpeg'],
       blade: ['blade.jpg', 'image/jpeg'],
+      arrival: ['arrival.jpg', 'image/jpeg'],
+      'blade-runner': ['blade-runner.jpg', 'image/jpeg'],
+      'children-of-time': ['children-of-time.jpg', 'image/jpeg'],
+      solaris: ['solaris.jpg', 'image/jpeg'],
     }
     for (const [id, [file, mime]] of Object.entries(localCovers)) {
       const item = items.find((entry) => entry.id === id)
@@ -275,14 +279,18 @@ async function main() {
     await room.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {})
     const roomCanvas = await room.locator('.room-page canvas').count()
     if (roomCanvas) await room.screenshot({ path: join(outDir, 'room.png') })
-    else {
-      const home = await openPage(`${base}/?shot=home#/home`)
-      await home.waitForSelector('.home-page')
-      await home.screenshot({ path: join(outDir, 'home.png') })
-      await home.close()
-    }
     await room.close()
     console.log('captured room')
+
+    const home = await openPage(`${base}/?shot=home#/home`)
+    await home.setViewportSize({ width: 1440, height: 790 })
+    await home.waitForSelector('.home-page')
+    await home.waitForSelector('.recommend-card')
+    await waitForImages(home, 4, 15000, '.recommend-card img')
+    await home.waitForTimeout(600)
+    await home.screenshot({ path: join(outDir, 'home.png') })
+    await home.close()
+    console.log('captured home')
 
     const library = await openPage(`${base}/?shot=library#/library`)
     await library.waitForSelector('.media-card')

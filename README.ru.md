@@ -30,6 +30,9 @@
 ## Скриншоты
 
 <p align="center">
+  <img src="docs/screenshots/home.png" alt="Главная страница с целью чтения, персональными рекомендациями и реальными обложками" width="100%" />
+</p>
+<p align="center">
   <img src="docs/screenshots/library.png" alt="Сетка библиотеки с фильтрами, тегами, статусами и обложками книг" width="49%" />
   <img src="docs/screenshots/library-dark.png" alt="Та же библиотека в тёмной теме" width="49%" />
 </p>
@@ -210,7 +213,7 @@ npm run docs:check
 
 Memento поддерживает две последние версии Chrome, Firefox, Safari и Edge, минимально — Chrome 111, Safari 16.4, Firefox 115 и Edge 111. Установка PWA и офлайн-кэширование требуют HTTPS или `localhost`. Подробности и поведение при деградации — в [docs/browser-support.md](docs/browser-support.md).
 
-Первый экран появляется быстро: three.js и комната лежат в отдельном чанке и загружаются только при открытии комнаты. Входной бандл — **342.48 kB (108.83 kB gzip)**; чанки комнаты суммарно — **937.77 kB (245.63 kB gzip)**: `Room3D` 109.19 kB (30.05 kB gzip), `three` 743.41 kB (195.72 kB gzip) и `postprocessing` 85.17 kB (19.86 kB gzip). Таблица стилей — **153.04 kB (30.22 kB gzip)**, ленивый чанк `MediaViewer` — **52.54 kB (15.11 kB gzip)**. Бюджеты и замеры записаны в [docs/performance.md](docs/performance.md).
+Первый экран появляется быстро: three.js и комната лежат в отдельном чанке и загружаются только при открытии комнаты. Входной бандл — **342.70 kB (108.85 kB gzip)**; чанки комнаты суммарно — **937.77 kB (245.63 kB gzip)**: `Room3D` 109.19 kB (30.05 kB gzip), `three` 743.41 kB (195.72 kB gzip) и `postprocessing` 85.17 kB (19.86 kB gzip). Таблица стилей — **153.04 kB (30.22 kB gzip)**, ленивый чанк `MediaViewer` — **52.54 kB (15.11 kB gzip)**. Бюджеты и замеры записаны в [docs/performance.md](docs/performance.md).
 
 ## Участие
 

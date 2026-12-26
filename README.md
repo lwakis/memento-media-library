@@ -30,6 +30,9 @@
 ## Screenshots
 
 <p align="center">
+  <img src="docs/screenshots/home.png" alt="Home page with the reading goal, personalised recommendations and real covers" width="100%" />
+</p>
+<p align="center">
   <img src="docs/screenshots/library.png" alt="Library grid with filters, tags, status chips and book covers" width="49%" />
   <img src="docs/screenshots/library-dark.png" alt="The same library in the dark theme" width="49%" />
 </p>
@@ -210,7 +213,7 @@ The only part not exercised in unit tests is mounting a real `<Canvas>` — the 
 
 Memento targets the last two versions of Chrome, Firefox, Safari and Edge, with minimums of Chrome 111, Safari 16.4, Firefox 115 and Edge 111. PWA installation and offline caching require HTTPS or `localhost`. See [docs/browser-support.md](docs/browser-support.md) for details and graceful-degradation notes.
 
-The first screen is quick to arrive: three.js and the room live in a separate chunk fetched only when the room opens. The entry bundle is **342.48 kB (108.83 kB gzip)**; the room chunks total **937.77 kB (245.63 kB gzip)** — `Room3D` 109.19 kB (30.05 kB gzip), `three` 743.41 kB (195.72 kB gzip) and `postprocessing` 85.17 kB (19.86 kB gzip). The stylesheet is **153.04 kB (30.22 kB gzip)**, and the lazy `MediaViewer` chunk is **52.54 kB (15.11 kB gzip)**. Budgets and measurements are recorded in [docs/performance.md](docs/performance.md).
+The first screen is quick to arrive: three.js and the room live in a separate chunk fetched only when the room opens. The entry bundle is **342.70 kB (108.85 kB gzip)**; the room chunks total **937.77 kB (245.63 kB gzip)** — `Room3D` 109.19 kB (30.05 kB gzip), `three` 743.41 kB (195.72 kB gzip) and `postprocessing` 85.17 kB (19.86 kB gzip). The stylesheet is **153.04 kB (30.22 kB gzip)**, and the lazy `MediaViewer` chunk is **52.54 kB (15.11 kB gzip)**. Budgets and measurements are recorded in [docs/performance.md](docs/performance.md).
 
 ## Contributing
 
