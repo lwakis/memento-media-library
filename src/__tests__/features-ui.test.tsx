@@ -10,12 +10,10 @@ import { RouletteButton } from '../components/RouletteButton'
 import { CalibreImport } from '../components/CalibreImport'
 import { YearReview } from '../components/YearReview'
 import { WishlistPanel } from '../components/WishlistPanel'
-import { Challenges } from '../components/Challenges'
-import { ProfilesPanel } from '../components/ProfilesPanel'
 import { RoomLooks } from '../components/RoomLooks'
 import { EncryptedBackup } from '../components/EncryptedBackup'
 import { encryptBackup } from '../lib/backupCrypto'
-import { makeItem, makeShelf } from '../test/factories'
+import { makeItem } from '../test/factories'
 import { DEFAULT_ROOM } from '../room/config'
 
 const item = makeItem({ id: 'i1', title: 'Dune', creator: 'Frank Herbert', genre: 'Sci-fi', rating: 5, status: 'Completed', finished: '2025-02-01' })
@@ -173,7 +171,7 @@ describe('year in review', () => {
   })
 })
 
-describe('wishlist, challenges, profiles, room looks', () => {
+describe('wishlist and room looks', () => {
   it('handles wishes', () => {
     const onRemove = vi.fn()
     const onPick = vi.fn()
@@ -188,56 +186,7 @@ describe('wishlist, challenges, profiles, room looks', () => {
     fireEvent.click(screen.getByRole('button', { name: /Pick a gift/ }))
     expect(onEmpty).toHaveBeenCalled()
   })
-  it('creates, exports, imports and removes challenges', async () => {
-    const onChange = vi.fn()
-    const createObjectURL = vi.fn(() => 'blob:x')
-    const revokeObjectURL = vi.fn()
-    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL })
-    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL })
-    const { rerender } = render(<Challenges items={[item]} challenges={[]} onChange={onChange} />)
-    fireEvent.click(screen.getByRole('button', { name: /Create challenge/ }))
-    expect(onChange).not.toHaveBeenCalled()
-    fireEvent.change(screen.getByLabelText('Challenge title'), { target: { value: 'Classics' } })
-    fireEvent.change(screen.getByLabelText('Challenge tag'), { target: { value: '#classic' } })
-    fireEvent.change(screen.getByLabelText('Challenge target'), { target: { value: '2' } })
-    fireEvent.click(screen.getByRole('button', { name: /Create challenge/ }))
-    expect(onChange).toHaveBeenCalled()
-    const challenge = onChange.mock.calls[0][0][0]
-    expect(challenge.title).toBe('Classics')
-    rerender(<Challenges items={[item]} challenges={[challenge]} onChange={onChange} />)
-    expect(screen.getByText(/0 \/ 2/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: /Export Classics/ }))
-    expect(createObjectURL).toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: /Remove Classics/ }))
-    expect(onChange).toHaveBeenLastCalledWith([])
-    fireEvent.click(screen.getByRole('button', { name: /Import challenge/ }))
-    const input = screen.getByLabelText('Import challenge')
-    const file = new File([JSON.stringify({ app: 'memento-challenge', title: 'Imported', target: 3 })], 'c.json', { type: 'application/json' })
-    fireEvent.change(input, { target: { files: [file] } })
-    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(3))
-    const bad = new File(['not json'], 'bad.json', { type: 'application/json' })
-    fireEvent.change(input, { target: { files: [bad] } })
-    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(3))
-    fireEvent.change(input, { target: { files: [] } })
-  })
-  it('saves, opens and removes profiles and room looks', () => {
-    const onSave = vi.fn()
-    const onLoad = vi.fn()
-    const onRemove = vi.fn()
-    const profiles = [{ id: 'p1', name: 'Home', items: [item], shelves: [makeShelf({ id: 's1' })] }]
-    const { rerender } = render(<ProfilesPanel profiles={profiles} onSave={onSave} onLoad={onLoad} onRemove={onRemove} />)
-    fireEvent.click(screen.getByRole('button', { name: /Save this library as/ }))
-    expect(onSave).not.toHaveBeenCalled()
-    fireEvent.change(screen.getByLabelText('Library name'), { target: { value: 'Kids' } })
-    fireEvent.click(screen.getByRole('button', { name: /Save this library as/ }))
-    expect(onSave).toHaveBeenCalledWith('Kids')
-    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
-    expect(onLoad).toHaveBeenCalledWith('p1')
-    fireEvent.click(screen.getByRole('button', { name: /Remove Home/ }))
-    expect(onRemove).toHaveBeenCalledWith('p1')
-    rerender(<ProfilesPanel profiles={[]} onSave={onSave} onLoad={onLoad} onRemove={onRemove} />)
-    expect(screen.getByText(/Only one library so far/)).toBeTruthy()
-
+  it('saves, applies and removes room looks', () => {
     const lookSave = vi.fn()
     const lookApply = vi.fn()
     const lookRemove = vi.fn()

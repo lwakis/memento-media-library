@@ -419,14 +419,6 @@ describe('the little rituals in the room', () => {
     await renderer.unmount()
   })
 
-  it('takes the light down for a focus session', async () => {
-    const bright = await mount(DEFAULT_ROOM, [], [], { focusDim: 1 })
-    const dim = await mount(DEFAULT_ROOM, [], [], { focusDim: 0.7 })
-    const firstLight = (renderer: Awaited<ReturnType<typeof mount>>) =>
-      renderer.scene.findAll((node) => typeof node.props.intensity === 'number')[0].props.intensity as number
-    expect(firstLight(dim)).toBeLessThan(firstLight(bright))
-    await bright.unmount(); await dim.unmount()
-  })
 })
 
 describe('the shape of the shelves', () => {

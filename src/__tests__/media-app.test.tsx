@@ -36,6 +36,21 @@ describe('own media in the archive', () => {
     await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
   })
 
+  it('continues reading from the card when progress is underway', async () => {
+    const item: Item = {
+      id: 'own-book', title: 'My Own Book', kind: 'Book', creator: 'Me', year: '2026', cover: '', spine: '#9b7955',
+      status: 'Reading', rating: 0, detail: '', genre: 'Notes', date: 'Jan 01', color: '#9b7955', progress: 40,
+      media: [{ id: 'm1', name: 'store', mime: 'text/uri-list', size: 0, role: 'link', storage: 'url', url: 'https://example.com/store', addedAt: '2026-01-01' }],
+    }
+    localStorage.setItem('memento-items', JSON.stringify([item]))
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(within(document.querySelector('.sidebar') as HTMLElement).getByRole('button', { name: 'Library' }))
+    await user.click(await screen.findByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
+    expect(screen.getByRole('dialog', { name: 'My Own Book' })).toBeInTheDocument()
+  })
+
   it('opens the room player from an audio object and keeps the room in view', async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
     const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})

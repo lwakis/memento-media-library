@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Armchair, BookOpen, CalendarDays, CircleHelp, Home, Layers3, Library, MoreHorizontal, Quote, Settings, TrendingUp, X } from 'lucide-react'
+import { Armchair, BookOpen, CalendarDays, CircleHelp, Home, Layers3, Library, MoreHorizontal, Quote, Settings, X } from 'lucide-react'
 import { t } from '../lib/i18n'
 import { Dialog } from './ui/Dialog'
 
@@ -15,7 +15,6 @@ const MORE: { label: string; icon: typeof Home }[] = [
   { label: 'Smart lists', icon: Layers3 },
   { label: 'Timeline', icon: CalendarDays },
   { label: 'Notes', icon: Quote },
-  { label: 'Statistics', icon: TrendingUp },
   { label: 'About', icon: CircleHelp },
   { label: 'Settings', icon: Settings },
 ]

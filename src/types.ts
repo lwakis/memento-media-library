@@ -21,6 +21,8 @@ export type Reading = {
   finished?: string
   /** pages (or chapters, for manga) at the moment this pass ended */
   pages?: number
+  /** minutes spent in the reader during this pass */
+  minutes?: number
   /** a page number tied to a thought, so a journal entry can say where it happened */
   page?: number
   note?: string

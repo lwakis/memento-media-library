@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type TouchEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import {
-  Bookmark, ChevronLeft, ChevronRight, Disc3, Download, ExternalLink, Grid, Keyboard, List, Loader2, Maximize, Minimize,
-  Minus, Pause, Play, Plus, Repeat, Repeat1, RotateCw, Search, Settings, Shuffle, SkipBack, SkipForward, Trash2,
+  Bookmark, Check, ChevronLeft, ChevronRight, Disc3, Download, ExternalLink, Grid, Keyboard, List, Loader2, Maximize, Minimize,
+  Minus, Pause, Play, Plus, Quote, Repeat, Repeat1, RotateCw, Search, Settings, Shuffle, SkipBack, SkipForward, Trash2,
   Volume2, VolumeX, X, ZoomIn, ZoomOut,
 } from 'lucide-react'
 import type { Item, MediaAttachment, MediaRole } from '../types'
@@ -12,15 +12,15 @@ import { readSourceBytes, readSourceText, viewerActionLabel, viewerModeFor, type
 import { parseEpub, type EpubBook, type EpubTocEntry } from '../lib/epub'
 import { parseComicArchive, type ComicPage } from '../lib/comic'
 import {
-  addReaderBookmark, comicRange, countWords, findTextMatches, formatClock, markdownToHtml, nextReaderFit, nextReaderTheme,
-  normalizeComicIndex, plainTextFromHtml, plainTextToHtml, READER_DEFAULT, readReaderSettings, readReadingState, readingKey, readingMinutes,
-  removeReaderBookmark, saveReaderSettings, saveReadingState, stepReaderSize, type ReaderBookmark, type ReaderDirection,
+  addReaderBookmark, clearReaderOverride, comicRange, countWords, findTextMatches, formatClock, markdownToHtml, nextReaderFit, nextReaderTheme,
+  normalizeComicIndex, plainTextFromHtml, plainTextToHtml, READER_DEFAULT, readReaderSettings, readReadingState, readerOverrideKey, readingKey, readingMinutes,
+  removeReaderBookmark, resolveReaderSettings, saveReaderOverride, saveReaderSettings, saveReadingState, stepReaderSize, type ReaderBookmark, type ReaderDirection,
   type ReaderFit, type ReaderFont, type ReaderSettings, type ReaderTheme, type ReaderWidth, type ReadingState,
 } from '../lib/reader'
 
 type LoadedSource = { attachment: MediaAttachment; url: string; blob?: Blob }
 type ProgressHandler = (percent: number) => void
-type Panel = 'contents' | 'search' | 'bookmarks' | 'settings' | 'shortcuts' | null
+type Panel = 'contents' | 'search' | 'bookmarks' | 'settings' | 'shortcuts' | 'note' | null
 type SearchResult = { key: string; title: string; snippet: string; count?: number; chapterIndex?: number; index?: number }
 
 const READER_THEMES: ReaderTheme[] = ['paper', 'sepia', 'dark', 'night', 'green']
@@ -59,11 +59,14 @@ function PanelShell({ title, onClose, children }: { title: string; onClose: () =
   )
 }
 
-function ReaderSettingsPanel({ settings, mode, onChange, onReset, onClose }: {
+function ReaderSettingsPanel({ settings, mode, hasOverride, onChange, onReset, onRemember, onForget, onClose }: {
   settings: ReaderSettings
   mode: MediaViewerMode | null
+  hasOverride: boolean
   onChange: (patch: Partial<ReaderSettings>) => void
   onReset: () => void
+  onRemember: () => void
+  onForget: () => void
   onClose: () => void
 }) {
   const textMode = mode === 'epub' || mode === 'text'
@@ -192,6 +195,20 @@ function ReaderSettingsPanel({ settings, mode, onChange, onReset, onClose }: {
           </div>
         </section>
       )}
+      <section className="media-setting-section">
+        <h3 className="media-setting-heading">{t('This series')}</h3>
+        {hasOverride ? (
+          <>
+            <p className="media-panel-note">{t('This series keeps its own direction and layout.')}</p>
+            <button type="button" className="outline-btn" onClick={onForget}>{t('Use the default settings')}</button>
+          </>
+        ) : (
+          <>
+            <p className="media-panel-note">{t('Direction, spread and layout are shared by every book. Remember them for this series to keep its own.')}</p>
+            <button type="button" className="outline-btn" onClick={onRemember}>{t('Remember for this series')}</button>
+          </>
+        )}
+      </section>
       <button type="button" className="outline-btn media-reset" onClick={onReset}>{t('Reset settings')}</button>
     </PanelShell>
   )
@@ -298,6 +315,34 @@ function BookmarksPanel({ bookmarks, onAdd, onJump, onRemove, onClose }: {
             ))}
           </ul>
         )}
+    </PanelShell>
+  )
+}
+
+function NotePanel({ mode, page, chapter, initialText, onSave, onClose }: {
+  mode: MediaViewerMode | null
+  page: number
+  chapter: string
+  initialText: string
+  onSave: (text: string, options: { quote: boolean; at: string }) => void
+  onClose: () => void
+}) {
+  const [text, setText] = useState(initialText)
+  const [quote, setQuote] = useState(mode === 'epub' || mode === 'text')
+  const [at, setAt] = useState(mode === 'comic' || mode === 'image' ? `${t('Page')} ${page + 1}` : chapter)
+  const save = () => {
+    if (!text.trim()) return
+    onSave(text.trim(), { quote, at })
+    setText('')
+  }
+  return (
+    <PanelShell title={t('Note or quote')} onClose={onClose}>
+      <textarea className="media-note-text" value={text} onChange={(event) => setText(event.target.value)} placeholder={t('What did you notice?')} aria-label={t('A note or a quote')} autoFocus />
+      <input className="media-note-at" value={at} onChange={(event) => setAt(event.target.value)} placeholder={t('Page, chapter or timecode')} aria-label={t('Where it is')} />
+      {(mode === 'epub' || mode === 'text') && (
+        <button type="button" className={`note-toggle ${quote ? 'on' : ''}`} aria-pressed={quote} onClick={() => setQuote(!quote)}><Quote size={12} /> {t('Quote')}</button>
+      )}
+      <button type="button" className="outline-btn" disabled={!text.trim()} onClick={save}><Check size={14} /> {t('Save note')}</button>
     </PanelShell>
   )
 }
@@ -867,7 +912,7 @@ function ComicReader({ pages, title, index, onIndexChange, fit, direction, sprea
   )
 }
 
-function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onProgress }: {
+function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onProgress, onFinished }: {
   kind: 'audio' | 'video'
   title: string
   itemId: string
@@ -875,6 +920,7 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
   selectedId: string
   onSelect: (id: string) => void
   onProgress?: ProgressHandler
+  onFinished?: () => void
 }) {
   const active = tracks.find((track) => track.attachment.id === selectedId) ?? tracks[0]
   const mediaRef = useRef<HTMLMediaElement | null>(null)
@@ -964,6 +1010,7 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
       return
     }
     onProgress?.(100)
+    onFinished?.()
   }
   const cycleRepeat = () => setRepeat((value) => value === 'off' ? 'all' : value === 'all' ? 'one' : 'off')
   const toggleMute = () => {
@@ -1160,7 +1207,7 @@ function LinkView({ sources }: { sources: LoadedSource[] }) {
   )
 }
 
-export function MediaViewer({ item, onClose, onProgress, onListenInRoom }: { item: Item; onClose: () => void; onProgress?: ProgressHandler; onListenInRoom?: () => void }) {
+export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInRoom, onAddNote, onAddJournal, onReadingSession }: { item: Item; onClose: () => void; onProgress?: ProgressHandler; onFinished?: () => void; onListenInRoom?: () => void; onAddNote?: (text: string, options: { quote?: boolean; at?: string }) => void; onAddJournal?: (page: number, text: string) => void; onReadingSession?: (minutes: number) => void }) {
   const media = useMemo(() => item.media ?? [], [item.media])
   const declaredMode = useMemo(() => viewerModeFor(media), [media])
   const [sources, setSources] = useState<LoadedSource[]>([])
@@ -1168,7 +1215,9 @@ export function MediaViewer({ item, onClose, onProgress, onListenInRoom }: { ite
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selectedId, setSelectedId] = useState('')
-  const [settings, setSettings] = useState<ReaderSettings>(() => readReaderSettings())
+  const [storedSettings, setStoredSettings] = useState<ReaderSettings>(() => readReaderSettings())
+  const settings = useMemo(() => resolveReaderSettings(storedSettings, item), [storedSettings, item])
+  const hasOverride = !!storedSettings.overrides?.[readerOverrideKey(item)]
   const [doc, setDoc] = useState<{ epub?: EpubBook; pages?: ComicPage[]; text?: string }>({})
   const [docLoading, setDocLoading] = useState(false)
   const [docError, setDocError] = useState('')
@@ -1185,7 +1234,13 @@ export function MediaViewer({ item, onClose, onProgress, onListenInRoom }: { ite
   const [fullscreen, setFullscreen] = useState(false)
   const [chromeHidden, setChromeHidden] = useState(false)
   const [reading, setReading] = useState<ReadingState>({})
+  const [selectedText, setSelectedText] = useState('')
+  const lastReported = useRef(-1)
   const mode = sources.length ? viewerModeFor(sources.map((source) => source.attachment)) : declaredMode
+  const onReadingSessionRef = useRef(onReadingSession)
+  onReadingSessionRef.current = onReadingSession
+  const modeRef = useRef(mode)
+  modeRef.current = mode
 
   useEffect(() => {
     let cancelled = false
@@ -1269,12 +1324,54 @@ export function MediaViewer({ item, onClose, onProgress, onListenInRoom }: { ite
     setComicIndex(0)
     setTextScroll(0)
     setProgressPercent(0)
+    lastReported.current = -1
     setChromeHidden(false)
   }, [selected?.attachment.id])
 
   useEffect(() => {
     setReading(stateKey ? readReadingState(stateKey) ?? {} : {})
   }, [stateKey])
+
+  useEffect(() => {
+    if (!onReadingSessionRef.current) return
+    let started: number | null = Date.now()
+    let total = 0
+    const stop = () => {
+      if (started !== null) {
+        total += Date.now() - started
+        started = null
+      }
+    }
+    const start = () => {
+      if (started === null) started = Date.now()
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') stop()
+      else start()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      stop()
+      const readingMode = ['epub', 'text', 'comic', 'image', 'pdf'].includes(modeRef.current ?? '')
+      const minutes = Math.round(total / 60000)
+      if (readingMode && minutes >= 1) onReadingSessionRef.current?.(minutes)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (mode !== 'epub' && mode !== 'text') { setSelectedText(''); return }
+    const onSelection = () => {
+      const selection = window.getSelection()
+      const text = selection?.toString().trim() ?? ''
+      if (!text) { setSelectedText(''); return }
+      const anchor = selection?.anchorNode
+      const body = document.querySelector('.media-viewer-body')
+      setSelectedText(anchor && body && body.contains(anchor) ? text.slice(0, 2000) : '')
+    }
+    document.addEventListener('selectionchange', onSelection)
+    return () => document.removeEventListener('selectionchange', onSelection)
+  }, [mode])
 
   useEffect(() => {
     if (!mode || !selected) return
@@ -1354,7 +1451,10 @@ export function MediaViewer({ item, onClose, onProgress, onListenInRoom }: { ite
   const reportProgress = (percent: number) => {
     const clamped = Math.max(0, Math.min(100, Math.round(percent)))
     setProgressPercent(clamped)
-    onProgress?.(clamped)
+    if (clamped !== lastReported.current) {
+      lastReported.current = clamped
+      onProgress?.(clamped)
+    }
   }
 
   const updateReading = (patch: Partial<ReadingState>) => {
@@ -1388,6 +1488,7 @@ export function MediaViewer({ item, onClose, onProgress, onListenInRoom }: { ite
   const onEpubScroll = (ratio: number) => {
     setEpubScroll(ratio)
     updateReading({ chapter: epubIndex, scroll: ratio })
+    if (doc.epub) reportProgress(((epubIndex + ratio) / doc.epub.chapters.length) * 100)
   }
 
   const onTextScroll = (ratio: number) => {
@@ -1397,8 +1498,27 @@ export function MediaViewer({ item, onClose, onProgress, onListenInRoom }: { ite
   }
 
   const updateSettings = (patch: Partial<ReaderSettings>) => {
-    setSettings((current) => {
-      const next = { ...current, ...patch }
+    setStoredSettings((current) => {
+      const key = readerOverrideKey(item)
+      const next = current.overrides?.[key]
+        ? { ...current, overrides: { ...current.overrides, [key]: { ...current.overrides[key], ...patch } } }
+        : { ...current, ...patch }
+      saveReaderSettings(next)
+      return next
+    })
+  }
+  const rememberForSeries = () => {
+    setStoredSettings((current) => {
+      const effective = resolveReaderSettings(current, item)
+      const { overrides: _overrides, ...preferences } = effective
+      const next = saveReaderOverride(current, item, preferences)
+      saveReaderSettings(next)
+      return next
+    })
+  }
+  const forgetSeries = () => {
+    setStoredSettings((current) => {
+      const next = clearReaderOverride(current, item)
       saveReaderSettings(next)
       return next
     })
@@ -1553,6 +1673,13 @@ export function MediaViewer({ item, onClose, onProgress, onListenInRoom }: { ite
           : []
 
   const themeLabel = READER_THEME_LABELS[settings.theme]
+  const quoteLocation = mode === 'epub' && doc.epub
+    ? (doc.epub.chapters[epubIndex]?.title || `${t('Chapter')} ${epubIndex + 1}`)
+    : mode === 'text'
+      ? (selected?.attachment.name || t('Text'))
+      : mode === 'comic' || mode === 'image'
+        ? `${t('Page')} ${comicIndex + 1}`
+        : ''
   const style = {
     '--reader-scale': settings.size / 100,
     '--reader-line-height': settings.lineHeight,
@@ -1565,6 +1692,12 @@ export function MediaViewer({ item, onClose, onProgress, onListenInRoom }: { ite
   const isMarkdown = selected ? /\.(md|markdown)$/i.test(selected.attachment.name) || selected.attachment.mime.toLowerCase().includes('markdown') : false
   const bookmarkedPages = useMemo(() => new Set((reading.bookmarks ?? []).map((entry) => entry.page).filter((page): page is number => typeof page === 'number')), [reading.bookmarks])
   const showProgress = mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image' || mode === 'audio' || mode === 'video'
+  const comicPages = mode === 'comic' ? doc.pages : mode === 'image' ? imagePages : undefined
+  const comicLast = comicPages?.length ? comicPages.length - 1 : -1
+  const comicAtEnd = comicLast >= 0 && (comicIndex >= comicLast || (settings.spread && !settings.vertical && comicIndex + 1 >= comicLast))
+  const epubAtEnd = !!doc.epub && epubIndex >= doc.epub.chapters.length - 1 && epubScroll >= 0.9
+  const textAtEnd = mode === 'text' && textScroll >= 0.9
+  const canFinish = mode === 'video' || ((mode === 'comic' || mode === 'image') ? comicAtEnd : mode === 'epub' ? epubAtEnd : mode === 'text' ? textAtEnd : false)
   return (
     <Dialog open onClose={onClose} label={item.title} className={`media-viewer reader-${settings.theme}${chromeHidden ? ' chrome-hidden' : ''}`} backdropClassName="media-viewer-backdrop">
       <header className="media-viewer-bar">
@@ -1606,6 +1739,15 @@ export function MediaViewer({ item, onClose, onProgress, onListenInRoom }: { ite
           )}
           {(mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image') && (
             <button type="button" className="media-tool" aria-label={t('Reader settings')} aria-pressed={panel === 'settings'} onClick={() => openPanel('settings')}><Settings size={14} /><span>{t('Settings')}</span></button>
+          )}
+          {selectedText && onAddNote && (
+            <button type="button" className="media-tool" onClick={() => { onAddNote(selectedText, { quote: true, at: quoteLocation }); setSelectedText(''); window.getSelection()?.removeAllRanges() }}><Quote size={14} /><span>{t('Save quote')}</span></button>
+          )}
+          {(mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image') && (onAddNote || onAddJournal) && (
+            <button type="button" className="media-tool" aria-label={t('Add a note')} aria-pressed={panel === 'note'} onClick={() => openPanel('note')}><Quote size={14} /></button>
+          )}
+          {canFinish && item.status !== 'Completed' && (
+            <button type="button" className="media-tool" onClick={() => { reportProgress(100); onFinished?.() }}><Check size={14} /><span>{t('Mark finished')}</span></button>
           )}
           {selected && (
             <a className="media-tool" href={selected.url} download={selected.attachment.name} aria-label={t('Download file')} title={t('Download file')}><Download size={14} /></a>
@@ -1706,7 +1848,7 @@ export function MediaViewer({ item, onClose, onProgress, onListenInRoom }: { ite
           <PlaylistPlayer kind="audio" title={item.title} itemId={item.id} tracks={audioSources} selectedId={selectedId} onSelect={setSelectedId} onProgress={reportProgress} />
         )}
         {!loading && !error && mode === 'video' && (
-          <PlaylistPlayer kind="video" title={item.title} itemId={item.id} tracks={videoSources} selectedId={selectedId} onSelect={setSelectedId} onProgress={reportProgress} />
+          <PlaylistPlayer kind="video" title={item.title} itemId={item.id} tracks={videoSources} selectedId={selectedId} onSelect={setSelectedId} onProgress={reportProgress} onFinished={onFinished} />
         )}
         {!loading && !error && mode === 'link' && <LinkView sources={linkSources} />}
         {!loading && !error && !mode && <ViewerError text={t('This source cannot be opened here.')} onClose={onClose} />}
@@ -1747,7 +1889,23 @@ export function MediaViewer({ item, onClose, onProgress, onListenInRoom }: { ite
         />
       )}
       {panel === 'settings' && (
-        <ReaderSettingsPanel settings={settings} mode={mode} onChange={updateSettings} onReset={() => updateSettings(READER_DEFAULT)} onClose={() => setPanel(null)} />
+        <ReaderSettingsPanel settings={settings} mode={mode} hasOverride={hasOverride} onChange={updateSettings} onReset={() => updateSettings(READER_DEFAULT)} onRemember={rememberForSeries} onForget={forgetSeries} onClose={() => setPanel(null)} />
+      )}
+      {panel === 'note' && (
+        <NotePanel
+          mode={mode}
+          page={comicIndex}
+          chapter={quoteLocation}
+          initialText={selectedText}
+          onSave={(text, options) => {
+            if (mode === 'comic' || mode === 'image') onAddJournal?.(comicIndex, text)
+            else onAddNote?.(text, options)
+            setSelectedText('')
+            window.getSelection()?.removeAllRanges()
+            setPanel(null)
+          }}
+          onClose={() => setPanel(null)}
+        />
       )}
       {panel === 'shortcuts' && <ShortcutsPanel mode={mode} onClose={() => setPanel(null)} />}
     </Dialog>

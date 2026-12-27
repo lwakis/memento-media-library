@@ -9,16 +9,14 @@ import { clearWishlist, readWishlist, saveWishlist, toggleWish, wishFromItem } f
 import { clearHistory, pushHistory, readHistory, saveHistory } from '../lib/searchHistory'
 import { applyA11y, readA11y, saveA11y } from '../lib/a11y'
 import { reviewYears, yearReview } from '../lib/review'
-import { clearProfiles, makeProfile, readProfiles, saveProfiles, upsertProfile } from '../lib/profiles'
 import { addFocusSession, clearFocusLog, focusMinutes, readFocusLog, saveFocusLog } from '../lib/focusLog'
 import { calibreItems } from '../lib/calibre'
 import { decryptBackup, diffArchives, encryptBackup } from '../lib/backupCrypto'
-import { challengeDone, challengeFile, clearChallenges, makeChallenge, parseChallenge, readChallenges, saveChallenges } from '../lib/challenges'
 import { recommend } from '../lib/recommend'
 import { clearRoomPresets, makeRoomPreset, readRoomPresets, saveRoomPresets, upsertPreset } from '../lib/roomPresets'
 import { archiveNameOf, isArchiveFile, readHandedFile } from '../lib/fileHandling'
 import { filterCommands } from '../lib/commands'
-import { makeItem, makeShelf } from '../test/factories'
+import { makeItem } from '../test/factories'
 import { DEFAULT_ROOM } from '../room/config'
 
 describe('share target helpers', () => {
@@ -206,20 +204,8 @@ describe('year in review', () => {
   })
 })
 
-describe('profiles and room presets', () => {
+describe('room presets', () => {
   beforeEach(() => { localStorage.clear() })
-  it('stores, upserts and clears profiles', () => {
-    expect(readProfiles()).toEqual([])
-    const shelf = makeShelf({ id: 's1' })
-    const one = makeProfile('Home', [makeItem()], [shelf], DEFAULT_ROOM, 'p1')
-    expect(saveProfiles([one])).toBe(true)
-    expect(readProfiles()).toHaveLength(1)
-    const two = makeProfile('Work', [], [], undefined, 'p2')
-    expect(upsertProfile([one], two)).toHaveLength(2)
-    expect(upsertProfile([one], { ...one, name: 'Updated' })[0].name).toBe('Updated')
-    clearProfiles()
-    expect(readProfiles()).toEqual([])
-  })
   it('stores, upserts and clears room looks', () => {
     expect(readRoomPresets()).toEqual([])
     const preset = makeRoomPreset('Winter', DEFAULT_ROOM, 'r1')
@@ -264,37 +250,6 @@ describe('calibre csv', () => {
     expect(items[0].year).toBe('1965')
     expect(items[1].kind).toBe('Manga')
     expect(calibreItems('Title\n').length).toBe(0)
-  })
-})
-
-describe('challenges', () => {
-  beforeEach(() => { localStorage.clear() })
-  it('creates, saves, parses and counts progress', () => {
-    expect(readChallenges()).toEqual([])
-    const challenge = makeChallenge('Classics', '#Classic', 2, 2025)
-    expect(challenge.tag).toBe('classic')
-    expect(saveChallenges([challenge])).toBe(true)
-    expect(readChallenges()).toHaveLength(1)
-    const done = [
-      makeItem({ id: '1', status: 'Completed', finished: '2025-02-01', tags: ['classic'] }),
-      makeItem({ id: '2', status: 'Completed', finished: '2024-02-01', tags: ['classic'] }),
-      makeItem({ id: '3', status: 'Reading', tags: ['classic'] }),
-      makeItem({ id: '4', status: 'Completed', finished: '2025-03-01', tags: ['other'] }),
-    ]
-    expect(challengeDone(challenge, done)).toBe(1)
-    expect(challengeDone({ ...challenge, tag: '' }, done)).toBe(2)
-    /* a re-read counts by the pass that finished this year */
-    const reread = [makeItem({ id: '5', status: 'Completed', tags: ['classic'], reads: [{ id: 'r1', finished: '2025-05-05' }, { id: 'r2', finished: '2024-01-01' }] })]
-    expect(challengeDone(challenge, reread)).toBe(1)
-    const parsed = JSON.parse(challengeFile(challenge))
-    expect(parsed.app).toBe('memento-challenge')
-    expect(parseChallenge(parsed)?.title).toBe('Classics')
-    expect(parseChallenge(null)).toBeNull()
-    expect(parseChallenge({ app: 'other' })).toBeNull()
-    expect(parseChallenge({ app: 'memento-challenge', title: 'x', target: 0 })).toBeNull()
-    expect(parseChallenge({ app: 'memento-challenge', title: 'x', target: 3, year: 'bad' })?.year).toBe(new Date().getFullYear())
-    clearChallenges()
-    expect(readChallenges()).toEqual([])
   })
 })
 

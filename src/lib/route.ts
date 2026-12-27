@@ -28,7 +28,6 @@ const TABLE: [string, string][] = [
   ['collections', 'Smart lists'],
   ['timeline', 'Timeline'],
   ['notes', 'Notes'],
-  ['stats', 'Statistics'],
   ['settings', 'Settings'],
   ['search', 'Search'],
   ['about', 'About'],

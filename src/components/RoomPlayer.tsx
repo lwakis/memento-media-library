@@ -66,6 +66,20 @@ export function RoomPlayer({ item, autoPlay = false, onClose, onOpenViewer, onPr
   const active = tracks.find((track) => track.attachment.id === selectedId) ?? tracks[0]
   const activeId = active?.attachment.id ?? ''
   const stateKey = active ? readingKey(item.id, active.attachment.id) : ''
+  const index = tracks.indexOf(active)
+  const go = (next: number) => {
+    const clamped = Math.max(0, Math.min(tracks.length - 1, next))
+    if (clamped === index) return
+    setSelectedId(tracks[clamped].attachment.id)
+    onProgress?.(Math.round(((clamped + 1) / tracks.length) * 100))
+  }
+  const goRandom = () => {
+    if (tracks.length < 2) return
+    let next = index
+    while (next === index) next = Math.floor(Math.random() * tracks.length)
+    setSelectedId(tracks[next].attachment.id)
+    onProgress?.(Math.round(((next + 1) / tracks.length) * 100))
+  }
 
   useEffect(() => {
     setCurrentTime(0)
@@ -91,6 +105,49 @@ export function RoomPlayer({ item, autoPlay = false, onClose, onOpenViewer, onPr
     saveReadingState(stateKey, { time, trackId: activeId })
   }, [stateKey, activeId])
 
+  useEffect(() => {
+    if (!active || typeof navigator === 'undefined' || !('mediaSession' in navigator)) return
+    const session = navigator.mediaSession
+    try {
+      if (typeof MediaMetadata !== 'undefined') {
+        session.metadata = new MediaMetadata({ title: active.attachment.name, artist: item.title, album: item.title })
+      }
+      session.playbackState = playing ? 'playing' : 'paused'
+      session.setActionHandler('play', () => {
+        wantPlay.current = true
+        const element = mediaRef.current
+        if (element) {
+          try {
+            const result = element.play()
+            if (result && typeof result.catch === 'function') void result.catch(() => {})
+          } catch { /* ignore */ }
+        }
+      })
+      session.setActionHandler('pause', () => { wantPlay.current = false; mediaRef.current?.pause() })
+      session.setActionHandler('previoustrack', () => go(index - 1))
+      session.setActionHandler('nexttrack', () => { if (shuffle) goRandom(); else go(index + 1) })
+      session.setActionHandler('seekbackward', () => {
+        const element = mediaRef.current
+        if (element) element.currentTime = Math.max(0, (element.currentTime || 0) - 10)
+      })
+      session.setActionHandler('seekforward', () => {
+        const element = mediaRef.current
+        if (element) element.currentTime = Math.min(element.duration || Infinity, (element.currentTime || 0) + 10)
+      })
+    } catch { /* unsupported action */ }
+    return () => {
+      try {
+        session.setActionHandler('play', null)
+        session.setActionHandler('pause', null)
+        session.setActionHandler('previoustrack', null)
+        session.setActionHandler('nexttrack', null)
+        session.setActionHandler('seekbackward', null)
+        session.setActionHandler('seekforward', null)
+      } catch { /* ignore */ }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId, item.title, index, tracks.length, shuffle, playing])
+
   if (loading) {
     return <div className="room-player room-player-empty" role="status"><span>{t('Opening…')}</span></div>
   }
@@ -103,20 +160,6 @@ export function RoomPlayer({ item, autoPlay = false, onClose, onOpenViewer, onPr
     )
   }
 
-  const index = tracks.indexOf(active)
-  const go = (next: number) => {
-    const clamped = Math.max(0, Math.min(tracks.length - 1, next))
-    if (clamped === index) return
-    setSelectedId(tracks[clamped].attachment.id)
-    onProgress?.(Math.round(((clamped + 1) / tracks.length) * 100))
-  }
-  const goRandom = () => {
-    if (tracks.length < 2) return
-    let next = index
-    while (next === index) next = Math.floor(Math.random() * tracks.length)
-    setSelectedId(tracks[next].attachment.id)
-    onProgress?.(Math.round(((next + 1) / tracks.length) * 100))
-  }
   const saveTime = () => {
     const element = mediaRef.current
     if (!element || !stateKey) return

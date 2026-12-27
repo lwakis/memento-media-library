@@ -6,7 +6,7 @@ In this browser, in its `localStorage`; your own attached media files live in th
 
 ## How do I back it up?
 
-**Settings → Between devices → Export JSON.** Keep the dated file outside the browser. Importing it on another device restores objects, shelves, notes and the room. CSV export is for sharing lists with other apps; it does not carry the room or every field. JSON exports carry the names and links of your attached media, not the local files themselves.
+**Settings → Between devices → Export JSON.** Keep the dated file outside the browser. Importing it on another device restores objects, shelves, notes, the room, reading positions, preferences, wishlist, saved views, room looks, goal and accessibility settings. Replacing an archive replaces preferences too; merging keeps both libraries and merges reading positions. CSV export is for sharing lists with other apps; it does not carry the room or every field. JSON exports carry the names and links of your attached media, not the local files themselves.
 
 ## I cleared my browser data. Can I get it back?
 
@@ -22,7 +22,7 @@ Covers come from public catalogs and image sources when the network is available
 
 ## Can I read, watch or listen inside Memento?
 
-Yes — for files you attach yourself. Open an object, edit it, and use **Your copy** to add local files or a direct link. The object card then offers **Read**, **Watch**, **Listen** or **Open** and opens a full-screen reader or player. The reader adds contents, search with highlights, bookmarks, remembered positions and typography controls; comics add a page grid, zoom, rotation, spread, manga direction and auto-advance; the player adds playlists, shuffle, repeat, speed, volume, seek, track filter and resume. Memento never downloads media on its own; local files stay in this browser and are not included in JSON exports. See the [user guide](user-guide.md#9-read-watch-and-listen-to-your-own-files).
+Yes — for files you attach yourself. Open an object, edit it, and use **Your copy** to add local files or a direct link. The object card then offers **Read**, **Watch**, **Listen** or **Open** and opens a full-screen reader or player; a card with progress also offers **Continue**. The reader adds contents, search with highlights, bookmarks, remembered positions, typography controls, quote selection, a note panel and per-series direction and layout; comics add a page grid, zoom, rotation, spread, manga direction, auto-advance and page journal notes; the player adds playlists, shuffle, repeat, speed, volume, seek, track filter, resume and Media Session controls (including on the room player). **Mark finished** appears at the end of a book, volume or video, and finishing a series volume offers the next volume. Time spent in the reader is added to the current reading pass as minutes. Memento never downloads media on its own; local files stay in this browser and are not included in JSON exports. See the [user guide](user-guide.md#9-read-watch-and-listen-to-your-own-files).
 
 ## Does it scan barcodes?
 

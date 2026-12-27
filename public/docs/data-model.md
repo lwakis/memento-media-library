@@ -27,14 +27,12 @@ All persistent state is in `localStorage`, written through `src/lib/storage.ts`.
 | `memento-snapshot.1`, `memento-snapshot.2` | `Snapshot` JSON | `autoBackup.ts` | `App` (restore) | Two older copies; three restore points in total. |
 | `memento-schema` | `number` as JSON | `App` on import/export | `App`, `schema.ts` | Schema version stamp (currently 1); a missing value means legacy v0. |
 | `memento-wishlist` | `Wish[]` JSON | `App` | `wishlist.ts` | Things you want to own, with optional price. |
-| `memento-profiles` | `Profile[]` JSON | `App` | `profiles.ts` | Several libraries saved in one browser. |
-| `memento-focus-log` | `FocusEntry[]` JSON | `App` | `focusLog.ts` | Completed focus sessions (capped at 300). |
-| `memento-challenges` | `Challenge[]` JSON | `App` | `challenges.ts` | Reading challenges. |
+| `memento-focus-log` | `FocusEntry[]` JSON | `App` | `focusLog.ts` | Reading sessions in minutes (capped at 300). |
 | `memento-room-presets` | `RoomPreset[]` JSON | `App` | `roomPresets.ts` | Saved room looks (capped at 12). |
 | `memento-a11y` | `A11y` JSON | `App` | `a11y.ts` | High-contrast and easy-reading switches. |
 | `memento-search-history` | `string[]` JSON | `App` | `searchHistory.ts` | Recent searches (capped at 12). |
-| `memento-reader` | `ReaderSettings` JSON | `MediaViewer` | `reader.ts` | Reader theme (`paper`/`sepia`/`dark`/`night`/`green`), text size (80–160), line height (1.4–2.2), font (`serif`/`sans`/`literary`/`mono`), width (`narrow`/`wide`), justification, direction (`ltr`/`rtl`), fit (`width`/`page`/`original`), two-page spread, standalone first page (`coverOffset`), vertical scroll (`vertical`) and auto-advance seconds. |
-| `memento-reading` | `ReadingStates` JSON | `MediaViewer` | `reader.ts` | Per item and source: chapter, scroll ratio, page, playback time, track id and bookmarks. |
+| `memento-reader` | `ReaderSettings` JSON | `MediaViewer` | `reader.ts` | Reader theme (`paper`/`sepia`/`dark`/`night`/`green`), text size (80–160), line height (1.4–2.2), font (`serif`/`sans`/`literary`/`mono`), width (`narrow`/`wide`), justification, direction (`ltr`/`rtl`), fit (`width`/`page`/`original`), two-page spread, standalone first page (`coverOffset`), vertical scroll (`vertical`), auto-advance seconds and per-series/per-item `overrides` keyed by `series:<lowercase name>` or `item:<id>`. |
+| `memento-reading` | `ReadingStates` JSON | `MediaViewer` | `reader.ts` | Per item and source: chapter, scroll ratio, page, playback time, track id and bookmarks. Reading minutes live on each pass in `Item.reads[].minutes`. |
 
 Cover and lookup responses are cached under `memento.covers.*`, `memento.works.*`, `memento.desc.*` and `memento.isbn.*` in `src/lib/jsonCache.ts`, with a seven-day TTL (`VITE_CACHE_TTL_DAYS`). All four prefixes are removed by Clear local data.
 
@@ -44,7 +42,7 @@ Large files do not belong in `localStorage`. The visitor's own books, comics, fi
 
 ## Core types
 
-`Item` (`src/types.ts`): `id`, `title`, `kind`, `creator`, `year`, `cover`, `spine`, `status`, `rating`, `progress`, `detail`, `genre`, `date`, optional `pages`, `series`, `tags`, `notes`, `isbn`, `publisher`, `language`, `format`, `location`, `loanedTo`, `price`, `genres`, `custom`, `journal`, `statusLog`, `addedAt`, `media`.
+`Item` (`src/types.ts`): `id`, `title`, `kind`, `creator`, `year`, `cover`, `spine`, `status`, `rating`, `progress`, `detail`, `genre`, `date`, optional `pages`, `series`, `volume`, `tags`, `notes`, `isbn`, `publisher`, `language`, `format`, `location`, `loanedTo`, `price`, `genres`, `customFields`, `reads` (passes with `started`, `finished`, `pages`, `minutes`, `journal`), `statusLog`, `addedAt`, `media`.
 
 `MediaAttachment`: `id`, `name`, `mime`, `size`, `role` (`epub`, `pdf`, `comic`, `text`, `image`, `audio`, `video`, `link`, `other`), `storage` (`local` or `url`), optional `url`, `addedAt`. Local attachments point at a blob in `memento-media`; URL attachments are requested only when the visitor opens them.
 
@@ -63,6 +61,6 @@ Large files do not belong in `localStorage`. The visitor's own books, comics, fi
 
 Stored values keep their original bare shape so old profiles and exported files stay readable. The version travels in the small `memento-schema` sidecar key (`src/lib/schema.ts`): a missing value means legacy v0, and a present value must not exceed `SCHEMA_VERSION = 1`. Exports carry both `version` (archive format) and `schemaVersion` (data shape).
 
-`checkArchive()` rejects an archive from a newer Memento, accepts a bare array as legacy, and `migrate()` lifts v0 items/shelves to v1 before normalisation. Import into a non-empty library asks whether to replace or merge; merging keeps histories (`reads`, `statusLog`, `customFields`) from both sides. Older profiles are migrated on import, not rewritten in place.
+`checkArchive()` rejects an archive from a newer Memento, accepts a bare array as legacy, and `migrate()` lifts v0 items/shelves to v1 before normalisation. Import into a non-empty library asks whether to replace or merge; merging keeps histories (`reads`, `statusLog`, `customFields`) from both sides and merges reading positions. JSON exports also carry `preferences` (theme, language, text size, ambience, goal, wishlist, saved views, room looks, accessibility, search history, reading sessions, reader settings and reading positions); replacing an archive replaces preferences too, and Undo restores the previous preferences. Older profiles are migrated on import, not rewritten in place.
 
 Removing a compatibility branch still requires a normaliser that accepts the prior shape until the next version bump; see [retention.md](retention.md) and the open item in [KNOWN_ISSUES.md](../KNOWN_ISSUES.md).

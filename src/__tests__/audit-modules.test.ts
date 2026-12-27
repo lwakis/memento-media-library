@@ -29,7 +29,7 @@ describe('hash routes', () => {
     expect(hashFor('Library', { kind: 'All' })).toBe('#/library')
     expect(slugFor('Some new page')).toBe('room')
     expect(parseHash('#/nonsense')).toMatchObject({ page: DEFAULT_PAGE, q: '', kind: 'All' })
-    expect(parseHash('#/stats/')).toMatchObject({ page: 'Statistics', q: '', kind: 'All' })
+    expect(parseHash('#/stats/')).toMatchObject({ page: DEFAULT_PAGE, q: '', kind: 'All' })
     const full = hashFor('Library', { kind: 'Books', status: 'Reading', tag: 'dune', year: '2024', genre: 'Sci-fi', shelf: 's1', stars: true, sort: 'Year new' })
     expect(parseHash(full)).toMatchObject({ kind: 'Books', status: 'Reading', tag: 'dune', year: '2024', genre: 'Sci-fi', shelf: 's1', stars: true, sort: 'Year new' })
   })

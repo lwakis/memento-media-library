@@ -89,27 +89,6 @@ test('a Calibre CSV lands on the shelves', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Earthsea' })).toBeVisible()
 })
 
-test('a challenge can be created, exported and imported again', async ({ page }) => {
-  await openApp(page, '#/collections')
-  await page.getByLabel('Challenge title').fill('Classics')
-  await page.getByLabel('Challenge tag').fill('sci-fi')
-  await page.getByLabel('Challenge target').fill('2')
-  await page.getByRole('button', { name: /Create challenge/ }).click()
-  await expect(page.locator('.challenge-list')).toContainText('Classics')
-  await expect(page.locator('.challenge-list')).toContainText('1 / 2')
-
-  const download = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export Classics' }).click(),
-  ]).then(([file]) => file)
-  const path = await download.path()
-  expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({ app: 'memento-challenge', title: 'Classics', target: 2 })
-  await page.getByLabel('Import challenge').setInputFiles(path)
-  await expect(page.locator('.challenge-list li')).toHaveCount(2)
-  await page.reload()
-  await expect(page.locator('.challenge-list li')).toHaveCount(2)
-})
-
 test('notes render formatting and jump to a referenced object', async ({ page }) => {
   await openApp(page, '#/notes')
   await expect(page.locator('.notes-page strong')).toHaveText('desert')
@@ -124,14 +103,11 @@ test('a typo finds the right object without dragging in strangers', async ({ pag
   await expect(page.getByRole('button', { name: 'Dune' })).toBeVisible()
 })
 
-test('a saved library and a room look persist and can be applied', async ({ page }) => {
+test('a room look persists and can be applied', async ({ page }) => {
   await openApp(page, '#/settings')
-  await page.getByLabel('Library name').fill('Home')
-  await page.getByRole('button', { name: /Save this library as/ }).click()
   await page.getByLabel('Room look name').fill('Winter')
   await page.getByRole('button', { name: /Save this look/ }).click()
   await page.reload()
-  await expect(page.locator('.profile-list')).toContainText('Home')
   await expect(page.locator('.room-look-list')).toContainText('Winter')
   await page.getByRole('button', { name: 'Apply' }).click()
   await expect(page.locator('.toast')).toContainText('Applied room look')

@@ -23,6 +23,7 @@ export type Archive = {
   items: unknown
   shelves?: unknown
   room?: unknown
+  preferences?: unknown
 }
 
 export type ArchiveCheck =

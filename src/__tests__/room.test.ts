@@ -278,7 +278,6 @@ describe('the little rituals in the room', () => {
       itemsMovable: true,
       pawPrints: true,
       pawFade: 24,
-      focus: { work: 25, rest: 5, dim: true, duck: true, bell: true, sessions: 0 },
     })
     SMALL_ITEM_KEYS.forEach((key) => expect(DEFAULT_ROOM.itemShifts[key]).toEqual([0, 0]))
     expect(DRINKS.tea.color).not.toBe(DRINKS.coffee.color)
@@ -294,12 +293,10 @@ describe('the little rituals in the room', () => {
       itemShifts: { mug: [9, -9] },
       pawPrints: false,
       pawFade: 99,
-      focus: { work: 99, rest: 0, dim: false, duck: false, bell: false, sessions: 'x' },
     })
     expect(saved).toMatchObject({
       shelfGlow: 'on', drink: 'tea', steam: false, morningSteam: false, itemsMovable: false,
       pawPrints: false, pawFade: 60,
-      focus: { work: 90, rest: 1, dim: false, duck: false, bell: false, sessions: 0 },
     })
     expect(saved.itemShifts.mug).toEqual([SMALL_ITEM_LIMIT.x, -SMALL_ITEM_LIMIT.z])
     expect(saved.itemShifts.vase).toEqual([0, 0])
@@ -308,13 +305,11 @@ describe('the little rituals in the room', () => {
   it('drops unknown choices back to the defaults', () => {
     const saved = normalizeRoom({
       shelfGlow: 'neon', drink: 'soup', itemShifts: null, pawFade: 'late',
-      focus: { work: -4, rest: null, sessions: -20 },
     })
     expect(saved.shelfGlow).toBe('auto')
     expect(saved.drink).toBe('coffee')
     expect(saved.itemShifts.mug).toEqual([0, 0])
     expect(saved.pawFade).toBe(DEFAULT_ROOM.pawFade)
-    expect(saved.focus).toMatchObject({ work: 5, rest: 5, sessions: 0 })
   })
 
   it('lights the strip once the window has gone past day', () => {

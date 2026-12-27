@@ -153,37 +153,40 @@ export function SheetModal({
               <label>{t('Series')}<input value={draft.series || ''} onChange={(event) => set({ series: event.target.value })} placeholder="e.g. Berserk" /></label>
               <label>{t('Volume')}<input type="number" min="1" value={draft.volume ?? ''} onChange={(event) => set({ volume: event.target.value ? Number(event.target.value) : undefined })} placeholder="1" /></label>
             </div>
-            <div className="field-pair">
-              <label>
-                {t('ISBN')}
-                <input id="field-isbn" value={draft.isbn || ''} onChange={(event) => set({ isbn: event.target.value })} placeholder="9780143127796" />
-                {scanSupported && <button type="button" className="text-link scan-btn" onClick={onScan}><ScanLine size={12} /> {t('Scan barcode')}</button>}
-              </label>
-              <label>{t('Publisher')}<input value={draft.publisher || ''} onChange={(event) => set({ publisher: event.target.value })} placeholder={t('Who printed it')} /></label>
-            </div>
-            <div className="field-pair">
-              <label>{t('Format')}<select value={draft.format || ''} onChange={(event) => set({ format: event.target.value || undefined })}><option value="">{t('Not set')}</option>{FORMATS.map((format) => <option key={format} value={format}>{t(format)}</option>)}</select></label>
-              <label>{t('Language of the edition')}<input value={draft.language || ''} onChange={(event) => set({ language: event.target.value })} placeholder="e.g. English" /></label>
-            </div>
-            <div className="field-pair">
-              <label>{t('Where it lives')}<input value={draft.location || ''} onChange={(event) => set({ location: event.target.value })} placeholder={t('e.g. Living room, top shelf')} /></label>
-              <label>{t('Lent to')}<input value={draft.loanedTo || ''} onChange={(event) => set({ loanedTo: event.target.value })} placeholder={t('Who has it?')} /></label>
-            </div>
-            <div className="field-pair">
-              <label>{t('What it cost')}<input id="field-price" value={draft.price || ''} onChange={(event) => set({ price: event.target.value })} placeholder={t('e.g. 18 €')} /></label>
-              <span className="field-spacer" />
-            </div>
-            <div className="custom-fields">
-              <span className="panel-label">{t('Custom fields')}</span>
-              {(draft.customFields ?? []).map((field, index) => (
-                <div className="custom-row" key={`${index}-${field.label}`}>
-                  <input aria-label={t('Field name')} placeholder={t('Field name')} value={field.label} onChange={(event) => setCustom(index, { label: event.target.value })} />
-                  <input aria-label={t('Value')} placeholder={t('Value')} value={field.value} onChange={(event) => setCustom(index, { value: event.target.value })} />
-                  <button className="text-link" onClick={() => onDraft?.((current) => ({ ...current, customFields: (current.customFields ?? []).filter((_, at) => at !== index) }))}>{t('Remove')}</button>
-                </div>
-              ))}
-              <button className="text-link" onClick={() => onDraft?.((current) => ({ ...current, customFields: [...(current.customFields ?? []), { label: '', value: '' }] }))}><Plus size={12} /> {t('Add a field')}</button>
-            </div>
+            <details className="more-details">
+              <summary>{t('More details')}</summary>
+              <div className="field-pair">
+                <label>
+                  {t('ISBN')}
+                  <input id="field-isbn" value={draft.isbn || ''} onChange={(event) => set({ isbn: event.target.value })} placeholder="9780143127796" />
+                  {scanSupported && <button type="button" className="text-link scan-btn" onClick={onScan}><ScanLine size={12} /> {t('Scan barcode')}</button>}
+                </label>
+                <label>{t('Publisher')}<input value={draft.publisher || ''} onChange={(event) => set({ publisher: event.target.value })} placeholder={t('Who printed it')} /></label>
+              </div>
+              <div className="field-pair">
+                <label>{t('Format')}<select value={draft.format || ''} onChange={(event) => set({ format: event.target.value || undefined })}><option value="">{t('Not set')}</option>{FORMATS.map((format) => <option key={format} value={format}>{t(format)}</option>)}</select></label>
+                <label>{t('Language of the edition')}<input value={draft.language || ''} onChange={(event) => set({ language: event.target.value })} placeholder="e.g. English" /></label>
+              </div>
+              <div className="field-pair">
+                <label>{t('Where it lives')}<input value={draft.location || ''} onChange={(event) => set({ location: event.target.value })} placeholder={t('e.g. Living room, top shelf')} /></label>
+                <label>{t('Lent to')}<input value={draft.loanedTo || ''} onChange={(event) => set({ loanedTo: event.target.value })} placeholder={t('Who has it?')} /></label>
+              </div>
+              <div className="field-pair">
+                <label>{t('What it cost')}<input id="field-price" value={draft.price || ''} onChange={(event) => set({ price: event.target.value })} placeholder={t('e.g. 18 €')} /></label>
+                <span className="field-spacer" />
+              </div>
+              <div className="custom-fields">
+                <span className="panel-label">{t('Custom fields')}</span>
+                {(draft.customFields ?? []).map((field, index) => (
+                  <div className="custom-row" key={`${index}-${field.label}`}>
+                    <input aria-label={t('Field name')} placeholder={t('Field name')} value={field.label} onChange={(event) => setCustom(index, { label: event.target.value })} />
+                    <input aria-label={t('Value')} placeholder={t('Value')} value={field.value} onChange={(event) => setCustom(index, { value: event.target.value })} />
+                    <button className="text-link" onClick={() => onDraft?.((current) => ({ ...current, customFields: (current.customFields ?? []).filter((_, at) => at !== index) }))}>{t('Remove')}</button>
+                  </div>
+                ))}
+                <button className="text-link" onClick={() => onDraft?.((current) => ({ ...current, customFields: [...(current.customFields ?? []), { label: '', value: '' }] }))}><Plus size={12} /> {t('Add a field')}</button>
+              </div>
+            </details>
             <div className="form-tags">
               <span>{t('Tags')}</span>
               <TagEditor tags={draft.tags} library={items} onChange={(next) => set({ tags: next })} />

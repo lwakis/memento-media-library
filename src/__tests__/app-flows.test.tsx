@@ -266,15 +266,9 @@ describe('the settings page', () => {
     expect(stored<unknown[]>('memento-items').length).toBeGreaterThan(0)
   })
 
-  it('keeps a library and a room look, and opens them again', async () => {
+  it('keeps a room look and applies it again', async () => {
     const { user } = setup()
     await go(user, 'Settings')
-    fireEvent.change(screen.getByLabelText('Library name'), { target: { value: 'Kids' } })
-    await user.click(screen.getByRole('button', { name: /Save this library as/ }))
-    expect(toastText()).toContain('Saved library')
-    await user.click(screen.getByRole('button', { name: 'Open' }))
-    expect(toastText()).toContain('Opened library')
-
     fireEvent.change(screen.getByLabelText('Room look name'), { target: { value: 'Winter study' } })
     await user.click(screen.getByRole('button', { name: 'Save this look' }))
     expect(toastText()).toContain('Saved room look')
@@ -305,15 +299,15 @@ describe('the settings page', () => {
     expect(print).toHaveBeenCalledOnce()
   })
 
-  it('does not call a library saved when the browser refuses to keep it', async () => {
+  it('does not call a room look saved when the browser refuses to keep it', async () => {
     const { user } = setup()
     await go(user, 'Settings')
-    fireEvent.change(await screen.findByLabelText('Library name'), { target: { value: 'Huge' } })
+    fireEvent.change(await screen.findByLabelText('Room look name'), { target: { value: 'Huge' } })
     const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota') })
     try {
-      await user.click(screen.getByRole('button', { name: /Save this library as/ }))
+      await user.click(screen.getByRole('button', { name: /Save this look/ }))
       expect(toastText()).toContain('Not saved')
-      expect(toastText()).not.toContain('Saved library')
+      expect(toastText()).not.toContain('Saved room look')
       expect(screen.getByText(/isn’t saving your changes/)).toBeInTheDocument()
     } finally {
       refuse.mockRestore()

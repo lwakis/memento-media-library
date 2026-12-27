@@ -3,8 +3,8 @@
 [![CI](https://github.com/lwakis/memento-media-library/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lwakis/memento-media-library/actions/workflows/ci.yml)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
 [![Node.js >= 20.19](https://img.shields.io/badge/node-%3E%3D20.19-339933.svg)](package.json)
-[![Tests: 1013 passing](https://img.shields.io/badge/tests-1013%20passing-brightgreen.svg)](#testing-and-quality)
-[![Coverage: 96.15% statements](https://img.shields.io/badge/coverage-96.15%25%20statements-brightgreen.svg)](#testing-and-quality)
+[![Tests: 1022 passing](https://img.shields.io/badge/tests-1022%20passing-brightgreen.svg)](#testing-and-quality)
+[![Coverage: 95.66% statements](https://img.shields.io/badge/coverage-95.66%25%20statements-brightgreen.svg)](#testing-and-quality)
 [![PWA ready](https://img.shields.io/badge/PWA-ready-5a0fc8.svg)](public/manifest.webmanifest)
 [![React 18](https://img.shields.io/badge/React-18-61dafb.svg)](package.json)
 [![TypeScript 5.6](https://img.shields.io/badge/TypeScript-5.6-3178c6.svg)](package.json)
@@ -21,8 +21,8 @@
 ## Why Memento
 
 - **Local-first and private.** The archive is `localStorage`, your own media files are IndexedDB, and the app shell is a service worker. Nothing is uploaded.
-- **A room, not a spreadsheet.** A three.js bookcase with real shelves, covers, lighting, furniture and a photo mode — plus flat shelves, a library grid, a timeline and statistics when you want to work quickly.
-- **A real reader and player.** EPUB, PDF, TXT/Markdown, CBZ/ZIP comics and manga, images, audio and video open inside the app, with bookmarks, search, remembered positions, keyboard shortcuts and a full settings panel: five backgrounds and four fonts for books, plus left-to-right or right-to-left reading for manga. Audio can move out of the modal into the room, where the record spins on the turntable while the room stays in view.
+- **A room, not a spreadsheet.** A three.js bookcase with real shelves, covers, lighting, furniture and a photo mode — plus flat shelves, a library grid, a timeline and a year-in-review when you want to work quickly.
+- **A real reader and player.** EPUB, PDF, TXT/Markdown, CBZ/ZIP comics and manga, images, audio and video open inside the app, with bookmarks, search, remembered positions, reader notes and quotes, keyboard shortcuts and a full settings panel: five backgrounds and four fonts for books, plus left-to-right or right-to-left reading for manga and per-series direction and layout. Audio can move out of the modal into the room, where the record spins on the turntable while the room stays in view.
 - **Manga-first reading.** Right-to-left manga mode with a standalone cover and two-page spreads, vertical webtoon scrolling, pinch zoom, drag panning, tap zones, page thumbnails and auto-advance.
 - **Works offline as a PWA.** Install it on a phone or desktop; the shell, fonts and cached covers stay available without a connection.
 - **English and Russian.** The whole interface is translated, including plural forms; your own titles, notes and tags are never translated.
@@ -63,7 +63,7 @@ The images are generated from the running app by `npm run screenshots` and live 
 - **Six ready-made rooms** — warm walnut, white minimal, dark study, reading nook, little atelier and open studio — plus live controls for cabinet style, frame colour, shelf boards, shape, wall colour, light, book arrangement, cover displays, side art, props and furniture.
 - **Drag to arrange.** Move books between bays, drag furniture and small objects across the floor, and undo the last 24 looks.
 - **Photo mode** composites the current frame onto a cream print with a brass rule and hands it to the share sheet or downloads it as a PNG.
-- **A quiet 25/5 focus timer**, five generated soundscapes (rain, fireplace, vinyl, café, forest) and a room tour that shows once.
+- **Soundscapes and a room tour.** Five generated soundscapes (rain, fireplace, vinyl, café, forest) and a room tour that shows once.
 - **A record player in the room.** Send any audio album to the room and it plays from a compact vinyl player while the turntable turns beside the shelves; the full player is one click away.
 - **A text twin and a fallback.** The room can be read as a focusable list, and when WebGL is unavailable the flat shelves remain usable.
 
@@ -72,12 +72,14 @@ The images are generated from the running app by `npm run screenshots` and live 
 - **163 sample objects** across books, manga, comics, films, series, anime, games and music albums, with covers, labels, series runs, reading passes and kept lines.
 - **Add and edit anything.** The form fills empty fields from free, keyless catalogs (Open Library, Google Books, AniList, Wikipedia, TVmaze, CheapShark, iTunes), finds covers, scans barcodes when the browser supports `BarcodeDetector`, pastes from the clipboard and checks ISBNs.
 - **Search and filters.** One search across titles, creators, series, tags, genres, ISBNs, notes and quotes, with a fuzzy fallback. Filters and sorting live in the URL, so a view can be copied, reloaded or saved.
-- **Shelves and runs.** Flat shelves with drag-to-rearrange, shelf/gallery modes, series boards with reading order and gaps, and a **Next up** link to the first unread volume.
-- **Notes, quotes and readings.** Keep a thought or a line with an optional page, chapter or timecode; edit it in place; track every pass through an object with its own dates and speed.
-- **Goals, timeline and statistics.** Yearly goals for books, pages, minutes and series; a timeline of starts and finishes; ratings, genres and kinds counted from your own data; a year-in-review summary.
-- **Discovery.** Recommendations computed from your ratings and tags, a roulette that picks from *Up next*, a wishlist and reading challenges.
-- **Data safety.** Undo on changes, a **Recently removed** tray, an emergency snapshot, a confirmed snapshot restore, an encrypted backup (PBKDF2 + AES-GCM), JSON and CSV export/import, and Goodreads, Letterboxd and Calibre importers.
-- **Several libraries in one browser.** Save the current library under a name, open it, or remove it with Undo.
+- **Shelves and runs.** Flat shelves with drag-to-rearrange, shelf/gallery modes, series boards with reading order and gaps on the Library page for books and manga, and a **Next up** link to the first unread volume.
+- **Notes, quotes and readings.** Keep a thought or a line with an optional page, chapter or timecode; save a quote or a note straight from the reader; edit it in place; track every pass through an object with its own dates, speed and minutes spent reading.
+- **Goals, timeline and a year in review.** Yearly goals for books, pages, minutes and series; a timeline of starts and finishes; a year-in-review summary with finished objects, pages, five-star favourites, notes, genres and creators.
+- **Discovery.** Recommendations computed from your ratings and tags, a roulette that picks from *Up next*, and a wishlist on Home.
+- **Data safety.** Undo on changes, a **Recently removed** tray, an emergency snapshot, a confirmed snapshot restore, an encrypted backup (PBKDF2 + AES-GCM), JSON and CSV export/import, and Goodreads, Letterboxd and Calibre importers. JSON exports carry the archive, shelves, room, reading positions, notes, preferences, wishlist, views, room looks, goal and accessibility settings; replacing an archive replaces preferences too, and Undo restores them.
+- **Continue and finish.** Cards with attached media and progress show a direct **Continue** action; the reader and player offer **Mark finished** at the end, and finishing a series volume offers the next volume.
+- **Reader notes and quotes.** Select text in the EPUB or text reader to save a quote, or open the note panel to write a note tied to the chapter, page or timecode; notes land in the object's notes and journal.
+- **Per-series reading settings.** Direction, spread and layout are shared by default; **Remember for this series** keeps its own settings for every volume in the series.
 
 ### Your own books, manga, films and music
 
@@ -93,9 +95,9 @@ Attach local files or direct links to any object under **Your copy**. Memento ne
   - **vertical scroll** for webtoons, with lazy loading and visible-page tracking;
   - auto-advance slideshow, neighbour preloading, tap zones (left/right turn pages, centre hides the chrome) and an immersive mode;
   - keyboard shortcuts: arrows, PageUp/PageDown, Home/End, `+`/`−`, `0`, `R`, `Space`, `B`, `G`, `S`, `M`, `V`, `H`, `P`.
-- **Audio and video** — a playlist for albums and series with previous/next, automatic advance, shuffle, repeat off/all/one, playback speed, volume/mute, ±10-second seek, track filter, remembered position with **Start over**, Media Session lock-screen controls and a download link. **Listen in the room** moves an album into a compact vinyl player over the 3D room, with the turntable visible and the full player one click away.
+- **Audio and video** — a playlist for albums and series with previous/next, automatic advance, shuffle, repeat off/all/one, playback speed, volume/mute, ±10-second seek, track filter, remembered position with **Start over**, Media Session lock-screen controls and a download link. **Listen in the room** moves an album into a compact vinyl player over the 3D room, with the turntable visible, the full player one click away and Media Session controls on the room player too.
 - **PDF and links** — the browser's own PDF viewer with download and open-in-new-tab actions; links and other files open or download.
-- **Everywhere** — fullscreen, a shortcuts panel (`?`), a progress bar, a source picker when an object has several files, and chrome that follows the chosen reader background.
+- **Everywhere** — fullscreen, a shortcuts panel (`?`), a progress bar, a source picker when an object has several files, a **Mark finished** action at the end of a book, volume or video, and chrome that follows the chosen reader background.
 
 CBR/RAR archives and DRM-protected EPUB/PDF files are not opened; convert them to CBZ or an unprotected file first.
 
@@ -109,7 +111,7 @@ CBR/RAR archives and DRM-protected EPUB/PDF files are not opened; convert them t
 ### Interface and accessibility
 
 - **English and Russian** with plural forms; your own words are never translated.
-- **Light and dark themes**, a system-theme default, text scale from 90% to 120%, high-contrast and easy-reading switches.
+- **Light and dark themes**, a system-theme default, text scale from 90% to 120%, high-contrast and easy-reading switches. Settings groups its sections into **Look & language**, **The archive** and **Tools & extras**; collector fields sit under **More details** in the add/edit form.
 - **Mobile navigation** with a bottom bar and a sheet for the rest; touch targets, safe-area padding and swipe gestures in the reader.
 - **Keyboard first** — `⌘K` / `Ctrl K` opens the command palette, `Esc` closes dialogs, `Tab` stays inside an open card, and the reader has its own shortcuts.
 - **Reduced motion** stops camera flights, breathing and keyframe animations; dialogs are modal, labelled and dismissible.
@@ -147,7 +149,7 @@ npm run preview
 | `npm run dev` | Vite dev server |
 | `npm run build` | Type-check and build `dist/` |
 | `npm run preview` | Serve the production build locally |
-| `npm test` | Unit tests (1013) |
+| `npm test` | Unit tests (1022) |
 | `npm run test:coverage` | Unit tests with V8 coverage gates |
 | `npm run test:e2e` | Playwright scenarios (reuses a cached Chromium when available) |
 | `npm run test:visual` | Playwright visual baselines |
@@ -169,8 +171,8 @@ npm run budget
 npm run docs:check
 ```
 
-- **66 suites / 1013 tests** run in jsdom through Vitest and Testing Library.
-- **Coverage** is measured with V8 and gated in `vite.config.ts` at 95% statements, 95% lines, 90% branches and 90% functions, with tighter floors for `src/lib` (100% functions), `src/components` (100% functions, 85% branches) and `src/data` (100% on every count). The current run reports **96.15% statements, 90.46% branches, 96.35% functions and 98.87% lines**.
+- **67 suites / 1022 tests** run in jsdom through Vitest and Testing Library.
+- **Coverage** is measured with V8 and gated in `vite.config.ts` at 95% statements, 95% lines, 90% branches and 90% functions, with tighter floors for `src/lib` (100% functions), `src/components` (100% functions, 85% branches) and `src/data` (100% on every count). The current run reports **95.66% statements, 90.25% branches, 95.85% functions and 98.6% lines**.
 - **40 Playwright scenarios** exercise the real browser bundle, including accessibility, corrupted storage, offline cache, scale, performance and visual baselines.
 - **Bundle budgets** are enforced in CI: shell JS ≤ 170 KiB gzip, CSS ≤ 30 KiB gzip, and room chunks ≤ 320 KiB gzip each.
 - **Documentation consistency** is checked by `npm run docs:check`: every public copy must match its source, quoted UI labels must exist in the dictionary, and the service worker must be stamped.

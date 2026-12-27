@@ -1,7 +1,6 @@
-import { act, render, renderHook, screen } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EXIT_MS, usePresence } from '../lib/usePresence'
-import { FocusPill } from '../components/FocusPill'
 
 describe('usePresence', () => {
   afterEach(() => {
@@ -49,47 +48,5 @@ describe('usePresence', () => {
 
     act(() => { vi.advanceTimersByTime(300) })
     expect(result.current).toEqual({ shown: 'a', leaving: false })
-  })
-})
-
-describe('FocusPill', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  it('counts down a session on its own', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-01-01T10:00:00Z'))
-    const until = Date.now() + 125_000
-    render(<FocusPill phase="work" until={until} sessions={2} onStop={() => {}} />)
-    expect(screen.getByText(/Focusing · 02:05/)).toBeInTheDocument()
-    expect(screen.getByText('2 sessions today')).toBeInTheDocument()
-
-    act(() => { vi.advanceTimersByTime(65_000) })
-    expect(screen.getByText(/Focusing · 01:00/)).toBeInTheDocument()
-  })
-
-  it('says when it is a break, and stops counting at zero', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-01-01T10:00:00Z'))
-    const until = Date.now() + 2_000
-    render(<FocusPill phase="rest" until={until} sessions={1} onStop={() => {}} />)
-    expect(screen.getByText(/A short break · 00:02/)).toBeInTheDocument()
-
-    act(() => { vi.advanceTimersByTime(5_000) })
-    expect(screen.getByText(/A short break · 00:00/)).toBeInTheDocument()
-  })
-
-  it('passes the stop click up and cleans its interval up', () => {
-    vi.useFakeTimers()
-    const onStop = vi.fn()
-    const { unmount } = render(<FocusPill phase="work" until={Date.now() + 60_000} sessions={0} onStop={onStop} />)
-    expect(vi.getTimerCount()).toBe(1)
-
-    act(() => { screen.getByRole('button', { name: 'Stop' }).click() })
-    expect(onStop).toHaveBeenCalledOnce()
-
-    unmount()
-    expect(vi.getTimerCount()).toBe(0)
   })
 })

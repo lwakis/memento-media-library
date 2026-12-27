@@ -179,7 +179,6 @@ export function RoomScene({
   onPurr,
   onWindow,
   peeking = false,
-  focusDim = 1,
   still = false,
   lite = false,
 }: {
@@ -211,8 +210,6 @@ export function RoomScene({
   onPurr?: () => void
   onWindow?: () => void
   peeking?: boolean
-  /** the focus timer takes the light down a little */
-  focusDim?: number
   /** weak device: skip the expensive postprocessing chain */
   lite?: boolean
 }) {
@@ -229,7 +226,7 @@ export function RoomScene({
       <CameraRig cabinets={config.cabinets} lifted={sheetOpen} anchor={anchor} sitting={sitting} peeking={peeking} still={still} />
       <color attach="background" args={[wall.color]} />
       <fog attach="fog" args={[wall.color, 9, 18]} />
-      <Lighting config={config} rain={rain} hour={roomHour} dim={focusDim} />
+      <Lighting config={config} rain={rain} hour={roomHour} />
       <Room config={config} rain={rain} weather={weather} hour={roomHour} season={roomSeason} accents={accents} onWindow={onWindow} />
       {weather === 'fire' && <Hearth position={[2.32, 0, 0.42]} />}
       {(weather === 'vinyl' || turntable) && <Turntable position={[2.12, 0, 0.95]} />}
@@ -307,7 +304,6 @@ function Room3D({
   onPurr,
   onWindow,
   peeking = false,
-  focusDim = 1,
   lite = false,
   software = false,
 }: {
@@ -343,8 +339,6 @@ function Room3D({
   onPurr?: () => void
   onWindow?: () => void
   peeking?: boolean
-  /** the focus timer takes the light down a little */
-  focusDim?: number
   /** weak device: skip the expensive postprocessing chain */
   lite?: boolean
   /** CPU WebGL renderer: keep the canvas cheap and let the poster cover the first frame */
@@ -453,7 +447,6 @@ function Room3D({
         onPurr={onPurr}
         onWindow={onWindow}
         peeking={peeking}
-        focusDim={focusDim}
         still={still}
         lite={lite}
       />

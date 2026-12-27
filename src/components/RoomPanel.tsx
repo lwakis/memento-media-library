@@ -1,8 +1,8 @@
 import { Fragment, useState, type ChangeEvent } from 'react'
 import './RoomPanel.css'
-import { Coffee, Download, Flame, Moon, Move, RotateCcw, Sun, Timer, Undo2, Upload, Wind, X } from 'lucide-react'
+import { Coffee, Download, Flame, Moon, Move, RotateCcw, Sun, Undo2, Upload, Wind, X } from 'lucide-react'
 import type { Item, Shelf } from '../types'
-import { t, tp } from '../lib/i18n'
+import { t } from '../lib/i18n'
 import {
   BOARDS, BOOK_SHAPES, DRINKS, FACE_OUT_COUNTS, FIGURE_LABELS, FIGURE_VARIANTS, FINISHES, LIGHTS, MAX_COMPARTMENTS, ORDERS, PRESETS, PROPS,
   SHELF_GLOW, SHELF_PLANS, SHELF_SETS, SIDE_ART, SMALL_ITEM_KEYS, SMALL_ITEMS, STACKS, STYLES, WALLS, hourFor, moodForHour, normalizeRoom, seasonFor,
@@ -16,7 +16,7 @@ const TABS: { id: Tab; label: string; hint: string }[] = [
   { id: 'case', label: 'The bookcase', hint: 'Presets, style, colour, height' },
   { id: 'room', label: 'The room', hint: 'Walls, light, furniture' },
   { id: 'shelves', label: 'The shelves', hint: 'What stands where' },
-  { id: 'rituals', label: 'The rituals', hint: 'Shelf light, the cup, paw prints, focus' },
+  { id: 'rituals', label: 'The rituals', hint: 'Shelf light, the cup, paw prints' },
 ]
 
 type Props = {
@@ -464,45 +464,6 @@ export function RoomPanel({
             </div>
           </div>
 
-          <div className="panel-section">
-            <span className="panel-label">{t('A QUIET RHYTHM')}</span>
-            <div className="focus-steps">
-              <label>{t('Focus')}
-                <span className="stepper">
-                  <button title={t('Shorter focus')} aria-label={t('Shorter focus')} onClick={() => setConfig({ ...config, focus: { ...config.focus, work: Math.max(5, config.focus.work - 5) } })}>−</button>
-                  <b>{config.focus.work} min</b>
-                  <button title={t('Longer focus')} aria-label={t('Longer focus')} onClick={() => setConfig({ ...config, focus: { ...config.focus, work: Math.min(90, config.focus.work + 5) } })}>+</button>
-                </span>
-              </label>
-              <label>{t('Break')}
-                <span className="stepper">
-                  <button title={t('Shorter break')} aria-label={t('Shorter break')} onClick={() => setConfig({ ...config, focus: { ...config.focus, rest: Math.max(1, config.focus.rest - 1) } })}>−</button>
-                  <b>{config.focus.rest} min</b>
-                  <button title={t('Longer break')} aria-label={t('Longer break')} onClick={() => setConfig({ ...config, focus: { ...config.focus, rest: Math.min(30, config.focus.rest + 1) } })}>+</button>
-                </span>
-              </label>
-            </div>
-            <div className="comfort-row gap-top">
-              <button className={`comfort-toggle ${config.focus.dim ? 'on' : ''}`} aria-pressed={config.focus.dim} onClick={() => setConfig({ ...config, focus: { ...config.focus, dim: !config.focus.dim } })}>
-                <Moon size={16} />
-                <span><b>{t('Dim the light')}</b><small>{t('Lower the lamps while you focus.')}</small></span><i />
-              </button>
-              <button className={`comfort-toggle ${config.focus.duck ? 'on' : ''}`} aria-pressed={config.focus.duck} onClick={() => setConfig({ ...config, focus: { ...config.focus, duck: !config.focus.duck } })}>
-                <Wind size={16} />
-                <span><b>{t('Quiet the sound')}</b><small>{t('Let the rain and the music step back.')}</small></span><i />
-              </button>
-              <button className={`comfort-toggle ${config.focus.bell ? 'on' : ''}`} aria-pressed={config.focus.bell} onClick={() => setConfig({ ...config, focus: { ...config.focus, bell: !config.focus.bell } })}>
-                <Timer size={16} />
-                <span><b>{t('A soft bell')}</b><small>{t('A small chime when the time is up.')}</small></span><i />
-              </button>
-            </div>
-            <div className="move-row">
-              <Timer size={14} />
-              <span>{config.focus.sessions} {tp('sessions', config.focus.sessions)} {t('completed')}</span>
-              <button onClick={() => setConfig({ ...config, focus: { ...config.focus, sessions: 0 } })}>{t('Reset count')}</button>
-            </div>
-            <small className="panel-value">{t("Start it from the timer in the room's corner. The count travels with your exported room.")}</small>
-          </div>
         </>}
       </div>
 

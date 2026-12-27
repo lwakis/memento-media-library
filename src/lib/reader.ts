@@ -1,3 +1,4 @@
+import type { Item } from '../types'
 import { KEYS } from './keys'
 import { readJson, writeJson } from './storage'
 
@@ -7,7 +8,7 @@ export type ReaderFont = 'serif' | 'sans' | 'literary' | 'mono'
 export type ReaderWidth = 'narrow' | 'wide'
 export type ReaderDirection = 'ltr' | 'rtl'
 
-export type ReaderSettings = {
+export type ReaderPreferences = {
   theme: ReaderTheme
   size: number
   fit: ReaderFit
@@ -20,6 +21,12 @@ export type ReaderSettings = {
   coverOffset: boolean
   vertical: boolean
   autoAdvance: number
+}
+
+export type ReaderOverride = Partial<ReaderPreferences>
+
+export type ReaderSettings = ReaderPreferences & {
+  overrides?: Record<string, ReaderOverride>
 }
 
 export const READER_DEFAULT: ReaderSettings = {
@@ -64,11 +71,62 @@ export function readReaderSettings(): ReaderSettings {
   const autoAdvance = typeof raw.autoAdvance === 'number' && Number.isFinite(raw.autoAdvance)
     ? clamp(Math.round(raw.autoAdvance), 0, 30)
     : READER_DEFAULT.autoAdvance
-  return { theme, size, fit, lineHeight, font, width, justify, direction, spread, coverOffset, vertical, autoAdvance }
+  const overrides: Record<string, ReaderOverride> = {}
+  if (raw.overrides && typeof raw.overrides === 'object' && !Array.isArray(raw.overrides)) {
+    for (const [key, value] of Object.entries(raw.overrides)) {
+      const override = normalizeOverride(value)
+      if (override) overrides[key] = override
+    }
+  }
+  return { theme, size, fit, lineHeight, font, width, justify, direction, spread, coverOffset, vertical, autoAdvance, ...(Object.keys(overrides).length ? { overrides } : {}) }
+}
+
+function normalizeOverride(raw: unknown): ReaderOverride | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const row = raw as Record<string, unknown>
+  const out: ReaderOverride = {}
+  if (typeof row.theme === 'string' && THEMES.includes(row.theme as ReaderTheme)) out.theme = row.theme as ReaderTheme
+  if (typeof row.size === 'number' && Number.isFinite(row.size)) out.size = clamp(Math.round(row.size), 80, 160)
+  if (typeof row.fit === 'string' && FITS.includes(row.fit as ReaderFit)) out.fit = row.fit as ReaderFit
+  if (typeof row.lineHeight === 'number' && Number.isFinite(row.lineHeight)) out.lineHeight = Math.round(clamp(row.lineHeight, 1.4, 2.2) * 100) / 100
+  if (typeof row.font === 'string' && FONTS.includes(row.font as ReaderFont)) out.font = row.font as ReaderFont
+  if (row.width === 'wide' || row.width === 'narrow') out.width = row.width
+  if (typeof row.justify === 'boolean') out.justify = row.justify
+  if (row.direction === 'ltr' || row.direction === 'rtl') out.direction = row.direction
+  if (typeof row.spread === 'boolean') out.spread = row.spread
+  if (typeof row.coverOffset === 'boolean') out.coverOffset = row.coverOffset
+  if (typeof row.vertical === 'boolean') out.vertical = row.vertical
+  if (typeof row.autoAdvance === 'number' && Number.isFinite(row.autoAdvance)) out.autoAdvance = clamp(Math.round(row.autoAdvance), 0, 30)
+  return Object.keys(out).length ? out : null
 }
 
 export function saveReaderSettings(settings: ReaderSettings): boolean {
   return writeJson(KEYS.reader, settings)
+}
+
+export function readerOverrideKey(item: Item): string {
+  const series = item.series?.trim()
+  return series ? `series:${series.toLowerCase()}` : `item:${item.id}`
+}
+
+export function resolveReaderSettings(settings: ReaderSettings, item: Item): ReaderSettings {
+  const override = settings.overrides?.[readerOverrideKey(item)]
+  if (!override) return settings
+  return { ...settings, ...override, overrides: settings.overrides }
+}
+
+export function saveReaderOverride(settings: ReaderSettings, item: Item, patch: ReaderOverride): ReaderSettings {
+  const key = readerOverrideKey(item)
+  const overrides = { ...(settings.overrides ?? {}), [key]: { ...(settings.overrides?.[key] ?? {}), ...patch } }
+  return { ...settings, overrides }
+}
+
+export function clearReaderOverride(settings: ReaderSettings, item: Item): ReaderSettings {
+  const key = readerOverrideKey(item)
+  if (!settings.overrides?.[key]) return settings
+  const overrides = { ...settings.overrides }
+  delete overrides[key]
+  return { ...settings, overrides: Object.keys(overrides).length ? overrides : undefined }
 }
 
 export function nextReaderTheme(theme: ReaderTheme): ReaderTheme {

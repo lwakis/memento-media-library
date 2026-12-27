@@ -111,7 +111,7 @@ describe('the shell', () => {
     await go(user, 'Home')
     expect(screen.getByRole('heading', { name: /Freshly placed/ })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /Recently added/ })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /A life in frames/ })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /A life in frames/ })).toBeNull()
     expect(screen.getByText(/THE WALNUT BOOKCASE/)).toBeInTheDocument()
   })
 
@@ -141,15 +141,12 @@ describe('the shell', () => {
     expect(cards().every((card) => card.querySelector('.card-rating')?.textContent?.includes('5'))).toBe(true)
   })
 
-  it('adds up a life in numbers', async () => {
+  it('looks back over the year from the timeline', async () => {
     const { user } = setup()
-    await go(user, 'Statistics')
-    expect(screen.getByRole('heading', { name: /A life, in numbers/ })).toBeInTheDocument()
-    expect(screen.getByText('TOTAL OBJECTS')).toBeInTheDocument()
-    expect(screen.getByText(String(initialItems.length))).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /How you rate things/ })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /Your favourite genres/ })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /What you collect/ })).toBeInTheDocument()
+    await go(user, 'Timeline')
+    expect(await screen.findByRole('heading', { name: /The shape of your reading/ })).toBeInTheDocument()
+    expect(await screen.findByText('The year in review')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Statistics/ })).toBeNull()
   })
 
   it('groups the archive into collections you can open', async () => {
@@ -971,36 +968,6 @@ describe('making the room yours', () => {
 })
 
 describe('the flat pages', () => {
-  const closeCard = async (user: ReturnType<typeof userEvent.setup>) => {
-    if (document.querySelector('.detail-modal')) await user.click(screen.getByRole('button', { name: 'Close' }))
-  }
-
-  it('opens a film from the poster wall', async () => {
-    const { user } = setup()
-    await go(user, 'Home')
-    const poster = document.querySelector('.poster') as HTMLElement
-    const title = poster.querySelector('.poster-caption')?.textContent ?? ''
-    await user.click(poster)
-    expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument()
-  })
-
-  it('opens a game from the cabinet', async () => {
-    const { user } = setup()
-    await go(user, 'Home')
-    const box = document.querySelector('.game-box') as HTMLElement
-    await user.click(box)
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
-    await closeCard(user)
-  })
-
-  it('opens a record from the listening room', async () => {
-    const { user } = setup()
-    await go(user, 'Home')
-    await user.click(document.querySelector('.vinyl-item') as HTMLElement)
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
-    await closeCard(user)
-  })
-
   it('opens a recent object from Home', async () => {
     const { user } = setup()
     await go(user, 'Home')
@@ -1010,12 +977,6 @@ describe('the flat pages', () => {
 
   it('follows the section links to the right room', async () => {
     const { user } = setup()
-    await go(user, 'Home')
-
-    const viewAll = screen.getAllByRole('button', { name: /View all/ })
-    await user.click(viewAll[0])
-    expect(screen.getByRole('heading', { name: /A frame at a time/ })).toBeInTheDocument()
-
     await go(user, 'Home')
     await user.click(screen.getByRole('button', { name: /Explore all shelves/ }))
     expect(screen.getByRole('heading', { name: /Rooms for/ })).toBeInTheDocument()
@@ -1185,9 +1146,9 @@ describe('notes, tags and runs', () => {
     expect(cardTitles()).toEqual(['Dune'])
   })
 
-  it('gathers the runs you are collecting on the collections page', async () => {
+  it('gathers the runs you are collecting on the library page', async () => {
     const { user } = setup()
-    await go(user, 'Smart lists')
+    await go(user, 'Books & Manga')
     await waitFor(() => expect(document.querySelector('.series-board')).toBeInTheDocument())
     const board = document.querySelector('.series-board') as HTMLElement
     expect(within(board).getByText('Series you are collecting')).toBeInTheDocument()
@@ -1196,14 +1157,6 @@ describe('notes, tags and runs', () => {
     expect(screen.getByRole('dialog')).toHaveAccessibleName('Berserk, Vol. 1')
   })
 
-  it('counts the notes and the labels you reach for', async () => {
-    const { user } = setup()
-    await go(user, 'Statistics')
-    expect(screen.getByText('NOTES KEPT')).toBeInTheDocument()
-    expect(screen.getByText('SERIES')).toBeInTheDocument()
-    expect(screen.getByText('Labels you reach for')).toBeInTheDocument()
-    expect(document.querySelectorAll('.tag-cloud span').length).toBeGreaterThan(10)
-  })
 })
 
 describe('bringing a shelf over', () => {
@@ -1476,21 +1429,6 @@ describe('the rituals you can set', () => {
     expect(room().itemShifts.mug).toEqual([0, 0])
   })
 
-  it('tunes the focus rhythm and keeps it with the room', async () => {
-    const { user } = setup()
-    const panel = await openPanel(user)
-    await panelTab(user, 'The rituals')
-    await user.click(within(panel).getByRole('button', { name: 'Longer focus' }))
-    await user.click(within(panel).getByRole('button', { name: 'Shorter focus' }))
-    await user.click(within(panel).getByRole('button', { name: 'Longer focus' }))
-    await user.click(within(panel).getByRole('button', { name: 'Shorter break' }))
-    await user.click(within(panel).getByRole('button', { name: /Dim the light/ }))
-    await user.click(within(panel).getByRole('button', { name: /Quiet the sound/ }))
-    await user.click(within(panel).getByRole('button', { name: /A soft bell/ }))
-    await user.click(within(panel).getByRole('button', { name: 'Reset count' }))
-    expect(room().focus).toMatchObject({ work: 30, rest: 4, dim: false, duck: false, bell: false, sessions: 0 })
-  })
-
   it('answers every control in the rituals tab', async () => {
     const { user } = setup()
     const panel = await openPanel(user)
@@ -1498,49 +1436,9 @@ describe('the rituals you can set', () => {
     const body = panel.querySelector('.panel-body') as HTMLElement
     for (const button of within(body).getAllByRole('button')) await user.click(button)
     for (const slider of within(body).getAllByRole('slider')) fireEvent.change(slider, { target: { value: '20' } })
-    expect(room().focus).toBeTruthy()
+    expect(room().pawFade).toBe(20)
   })
 
-  it('runs a session, counts it and steps into the break', async () => {
-    vi.useFakeTimers()
-    try {
-      localStorage.setItem('memento-room', JSON.stringify({
-        ...DEFAULT_ROOM,
-        focus: { ...DEFAULT_ROOM.focus, work: 5, rest: 1 },
-      }))
-      setup()
-      fireEvent.click(screen.getByRole('button', { name: 'Focus for 5 minutes' }))
-      expect(document.querySelector('.focus-pill')).toHaveTextContent(/Focusing/)
-      await act(async () => { vi.advanceTimersByTime(301000) })
-      expect(room().focus.sessions).toBe(1)
-      expect(document.querySelector('.focus-pill')).toHaveTextContent(/A short break/)
-      fireEvent.click(screen.getByRole('button', { name: 'Stop focus timer' }))
-      expect(document.querySelector('.focus-pill')).toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('ends the break on its own and hands the room back', async () => {
-    vi.useFakeTimers()
-    try {
-      localStorage.setItem('memento-room', JSON.stringify({
-        ...DEFAULT_ROOM,
-        focus: { ...DEFAULT_ROOM.focus, work: 5, rest: 1 },
-      }))
-      setup()
-      fireEvent.click(screen.getByRole('button', { name: 'Focus for 5 minutes' }))
-      await act(async () => { vi.advanceTimersByTime(301000) })
-      expect(document.querySelector('.focus-pill')).toHaveTextContent(/A short break/)
-
-      await act(async () => { vi.advanceTimersByTime(61000) })
-      expect(document.querySelector('.focus-pill')).toBeNull()
-      expect(toastText()).toContain('Break over — back to the room')
-      expect(screen.getByRole('button', { name: 'Focus for 5 minutes' })).toBeInTheDocument()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
 })
 
 describe('the shape of the shelves', () => {

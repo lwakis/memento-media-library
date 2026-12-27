@@ -3,6 +3,18 @@
 All notable changes to Memento are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow Semantic Versioning.
 
 ## [Unreleased]
+### Changed — review pass: fewer extras, stronger core
+
+- **Continue and finish.** Cards with attached media and progress show a direct **Continue** action; the reader and player offer **Mark finished** at the end of a book, volume or video, and finishing a series volume offers the next volume. `applyProgress` in `src/lib/progress.ts` keeps progress, page counts, status and reading passes in step across cards, reader and room player.
+- **Reader notes and quotes.** Select text in the EPUB or text reader to save a quote, or open the note panel to write a note tied to the chapter, page or timecode; notes land in the object's notes and journal. Comics and images add page journal entries.
+- **Per-series reading settings.** Direction, spread and layout are shared by default; **Remember for this series** keeps its own settings for every volume in the series, and **Use the default settings** clears the override.
+- **Reading sessions replace the Pomodoro timer.** Time spent in the reader is added to the current reading pass as minutes and to the reading-session log; the room keeps its soundscapes and tour but no longer has a 25/5 timer, focus controls or focus config.
+- **Complete export and import.** JSON exports carry the archive, shelves, room, reading positions, notes, preferences, wishlist, saved views, room looks, goal and accessibility settings. Replacing an archive replaces preferences too; merging keeps both libraries and merges reading positions; Undo restores the previous preferences.
+- **Room player Media Session.** The compact vinyl player publishes metadata and play/pause/previous/next/seek handlers, matching the full player.
+- **Removed extras:** profiles/multiple libraries, reading challenges, the separate Statistics page (the year-in-review summary now lives on Timeline), the Pomodoro focus timer and its room controls, and the Home kind walls. Series boards moved to Library for books and manga; the wishlist moved to Home; Smart lists keeps generated collections.
+- **Simpler forms and settings:** collector fields sit under **More details** in the add/edit form; Settings is grouped into **Look & language**, **The archive** and **Tools & extras**; the room panel no longer carries focus controls.
+- New `src/lib/progress.ts` and `src/lib/preferences.ts`; `MediaViewer` reports reading minutes and supports per-series overrides; `RoomPlayer` publishes Media Session metadata and handlers. Tests cover progress, journal entries, reading minutes, per-series overrides, preferences, Media Session and the reader flow.
+
 ### Added — listening in the room
 
 - **Listen in the room** moves an audio album out of the full-screen player into a compact vinyl player over the 3D room. The turntable appears beside the shelves, the record spins while the track plays, and the full player is one click away. The object card also offers the action directly for audio objects.
@@ -27,7 +39,7 @@ All notable changes to Memento are documented here. The format follows [Keep a C
 - Films, TV series, anime, games and music albums now autofill from free, keyless public catalogs: Wikipedia for films, Wikipedia + TVmaze for series, AniList for anime and manga, Wikipedia + CheapShark for games, and iTunes + Wikipedia for albums.
 - Books and comics keep Open Library and gain a Google Books metadata fallback when Open Library returns nothing; manga asks AniList first and tops up with Open Library and Google Books.
 - Cover lookup now works for every kind, names the catalogs under the picker, and caches answers per kind; the About page and privacy docs list every provider.
-- New `src/lib/providers.ts` holds the URL builders, parsers and merge rules; `providers.test.ts` covers them. 1013 unit tests across 66 suites; shell 106.3 KiB gzip, CSS 29.5 KiB gzip.
+- New `src/lib/providers.ts` holds the URL builders, parsers and merge rules; `providers.test.ts` covers them. 1022 unit tests across 67 suites; shell 103.9 KiB gzip, CSS 28.5 KiB gzip.
 
 ### Changed — optimization pass
 

@@ -778,15 +778,15 @@ export function Room({ config, rain, weather, hour, season, accents, onWindow }:
 /* ------------------------------------------------------------------ */
 /*  Scene                                                             */
 /* ------------------------------------------------------------------ */
-export function Lighting({ config, rain, hour, dim = 1 }: { config: RoomConfig; rain: boolean; hour: number; dim?: number }) {
+export function Lighting({ config, rain, hour }: { config: RoomConfig; rain: boolean; hour: number }) {
   const light = lightAtHour(hour)
   return (
     <>
-      <ambientLight intensity={light.amb * (rain ? 1.06 : 1) * dim} color={rain ? '#dbe4ec' : light.key} />
-      <hemisphereLight args={[rain ? '#dfe8f2' : light.key, '#6b4a32', 0.4 * dim]} />
+      <ambientLight intensity={light.amb * (rain ? 1.06 : 1)} color={rain ? '#dbe4ec' : light.key} />
+      <hemisphereLight args={[rain ? '#dfe8f2' : light.key, '#6b4a32', 0.4]} />
       <directionalLight
         position={[-3.4, 3.1, 2.8]}
-        intensity={light.keyI * (rain ? 0.66 : 1) * dim}
+        intensity={light.keyI * (rain ? 0.66 : 1)}
         color={rain ? '#e6eef7' : light.key}
         castShadow
         shadow-mapSize-width={2048}
@@ -799,13 +799,13 @@ export function Lighting({ config, rain, hour, dim = 1 }: { config: RoomConfig; 
       />
       <pointLight
         position={[config.cabinets === 2 ? -3.42 : -2.6, 1.9, 0.4]}
-        intensity={light.fillI * (rain ? 0.8 : 1) * dim}
+        intensity={light.fillI * (rain ? 0.8 : 1)}
         distance={config.cabinets === 2 ? 6 : 4.5}
         color={rain ? '#b9cbe0' : light.fill}
       />
-      <pointLight position={[0, 3.15, 1.1]} intensity={light.lampI * 0.95 * dim} distance={6} color={light.lamp} />
+      <pointLight position={[0, 3.15, 1.1]} intensity={light.lampI * 0.95} distance={6} color={light.lamp} />
       {/* a cool note from the window, so the warm room has somewhere to contrast */}
-      <pointLight position={[-3.0, 1.65, 0.9]} intensity={(rain ? 0.6 : 0.42) * dim} distance={4.2} color="#cfe0f5" />
+      <pointLight position={[-3.0, 1.65, 0.9]} intensity={rain ? 0.6 : 0.42} distance={4.2} color="#cfe0f5" />
     </>
   )
 }

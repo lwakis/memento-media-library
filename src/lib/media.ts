@@ -199,6 +199,13 @@ export function viewerActionLabel(mode: MediaViewerMode | null): string {
   return 'Open'
 }
 
+export function viewerContinueLabel(mode: MediaViewerMode | null): string {
+  if (mode === 'epub' || mode === 'pdf' || mode === 'comic' || mode === 'text') return 'Continue reading'
+  if (mode === 'video') return 'Continue watching'
+  if (mode === 'audio') return 'Continue listening'
+  return 'Continue'
+}
+
 export async function readSourceBytes(source: { blob?: Blob; url: string }): Promise<ArrayBuffer> {
   if (source.blob) return source.blob.arrayBuffer()
   const response = await fetch(source.url)

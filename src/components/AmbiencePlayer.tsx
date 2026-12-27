@@ -43,6 +43,11 @@ export function AmbiencePlayer({ onKindChange, duck = 1 }: { onKindChange?: (kin
   const supported = engine().isSupported()
 
   useEffect(() => () => engineRef.current?.dispose(), [])
+  useEffect(() => {
+    const sync = () => { setKind(readKind()); setVolumeValue(readVolume()) }
+    window.addEventListener('memento-preferences', sync)
+    return () => window.removeEventListener('memento-preferences', sync)
+  }, [])
   /* the focus timer lowers the room's sound without changing the saved volume */
   useEffect(() => { engine().setVolume(volume * quiet) }, [volume, quiet])
 

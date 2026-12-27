@@ -190,6 +190,26 @@ export function startAnotherReading(item: Item): Item {
   return addReading(item, makeReading(today()))
 }
 
+/** a thought written down while reading a comic or a book, tied to the page */
+export function addJournalEntry(item: Item, page: number, text: string, at = today()): Item {
+  const clean = text.trim()
+  if (!clean) return item
+  const entry = { at, page: Math.max(0, Math.round(page)), text: clean }
+  const reads = readingsOf(item)
+  const last = reads[reads.length - 1]
+  if (!last) return withReadings(item, [{ ...makeReading(at), journal: [entry] }])
+  return updateReading(item, last.id, { journal: [...(last.journal ?? []), entry] })
+}
+
+/** minutes spent in the reader, added to the current pass */
+export function addReadingMinutes(item: Item, minutes: number, at = today()): Item {
+  const clean = Math.max(1, Math.round(minutes))
+  const reads = readingsOf(item)
+  const last = reads[reads.length - 1]
+  if (!last) return withReadings(item, [{ ...makeReading(at), minutes: clean }])
+  return updateReading(item, last.id, { minutes: (last.minutes ?? 0) + clean })
+}
+
 /* ---------------------------------------------------------------- progress */
 
 /** "412 / 604" and "Chapter 112 / 349" both give a page and a total */

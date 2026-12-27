@@ -7,9 +7,10 @@ import {
 } from '../lib/dates'
 import { count, t } from '../lib/i18n'
 import { Cover } from './shelf'
+import { YearReview } from './YearReview'
 
 /** the archive's own history — every start and every finish, by year and month */
-export function Timeline({ items, onOpen }: { items: Item[]; onOpen: (item: Item) => void }) {
+export function Timeline({ items, onOpen, focusMinutes = 0 }: { items: Item[]; onOpen: (item: Item) => void; focusMinutes?: number }) {
   const events = useMemo(() => timelineEvents(items), [items])
   const years = useMemo(() => yearSummary(items), [items])
   const speeds = useMemo(
@@ -38,6 +39,7 @@ export function Timeline({ items, onOpen }: { items: Item[]; onOpen: (item: Item
           <h3>{t('No dates yet.')}</h3>
           <p>{t('Open something and add a started or finished date — the timeline builds itself from there.')}</p>
         </div>
+        <YearReview items={items} focusMinutes={focusMinutes} />
       </div>
     )
   }
@@ -97,6 +99,7 @@ export function Timeline({ items, onOpen }: { items: Item[]; onOpen: (item: Item
           </section>
         )
       })}
+      <YearReview items={items} focusMinutes={focusMinutes} />
     </div>
   )
 }

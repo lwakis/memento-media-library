@@ -16,16 +16,13 @@ import { AmbiencePlayer } from './components/AmbiencePlayer'
 import { RoomPlayer } from './components/RoomPlayer'
 import { RoomList } from './components/RoomList'
 import { RoomTour } from './components/RoomTour'
-import { FocusPill } from './components/FocusPill'
 import { AppBoundary } from './components/AppBoundary'
 import { BrandMark } from './components/BrandMark'
 import { SearchField } from './components/ui/Field'
 import { CommandPalette } from './components/CommandPalette'
 import { Recommendations } from './components/Recommendations'
 import { RouletteButton } from './components/RouletteButton'
-import { YearReview } from './components/YearReview'
 import { WishlistPanel } from './components/WishlistPanel'
-import { Challenges } from './components/Challenges'
 import { Confirm, type ConfirmSpec } from './components/Confirm'
 import { SearchPage } from './components/SearchPage'
 import { Shortcuts } from './components/Shortcuts'
@@ -51,12 +48,13 @@ import { hasWebGL, isSoftwareRenderer } from './lib/webgl'
 import { playCue } from './lib/feedback'
 import { readAmbience, type Ambience } from './lib/ambience'
 import { mergeLibrary, type ImportSource } from './lib/importers'
-import { countNotes } from './lib/notes'
+import { addNote } from './lib/notes'
 import {
-  STATUS_GROUPS, formatDayHeading, formatMonth, lastFinished, normalizeItems, pageFromProgress, pagesProgress, setDateLocale, sortByAdded, today,
+  STATUS_GROUPS, addJournalEntry, addReadingMinutes, formatDayHeading, formatMonth, lastFinished, normalizeItems, pagesProgress, setDateLocale, sortByAdded, today,
 } from './lib/dates'
-import { seriesStats } from './lib/series'
-import { tagCounts, topTags } from './lib/tags'
+import { nextUnread, nextVolume } from './lib/series'
+import { applyProgress } from './lib/progress'
+import { topTags } from './lib/tags'
 import { useFocusTrap } from './lib/useFocusTrap'
 import { useIncremental } from './lib/useIncremental'
 import { usePresence } from './lib/usePresence'
@@ -69,7 +67,7 @@ import { itemsToCsv, readingsToCsv } from './lib/exportCsv'
 import { readGoal, saveGoal, type Goal } from './lib/goal'
 import { normalizeIsbn } from './lib/details'
 import { statusLog, withStatus } from './lib/statusLog'
-import { readLang, saveLang, setActiveLang, t as tx, tp, tr, count, type Lang } from './lib/i18n'
+import { dictionaryReady, ensureDictionary, readLang, saveLang, setActiveLang, t as tx, tp, tr, count, type Lang } from './lib/i18n'
 import { creatorOf, genreOf, subtitleOf, yearOf } from './lib/display'
 import { compareText } from './lib/text'
 import { SORTS } from './lib/sorting'
@@ -83,16 +81,15 @@ import { checkArchive, readSchemaVersion, writeSchemaVersion, migrate, normalize
 import { clearAllCaches } from './lib/jsonCache'
 import { readShareQuery, sharedDraft } from './lib/share'
 import { toggleWish, readWishlist, saveWishlist, clearWishlist, type Wish } from './lib/wishlist'
-import { readProfiles, saveProfiles, makeProfile, upsertProfile, clearProfiles, type Profile } from './lib/profiles'
 import { readFocusLog, addFocusSession, focusMinutes, saveFocusLog, clearFocusLog, type FocusEntry } from './lib/focusLog'
-import { readChallenges, saveChallenges, clearChallenges, type Challenge } from './lib/challenges'
 import { readRoomPresets, saveRoomPresets, makeRoomPreset, upsertPreset, clearRoomPresets, type RoomPreset } from './lib/roomPresets'
 import { readA11y, saveA11y, applyA11y, type A11y } from './lib/a11y'
 import { readHandedFile } from './lib/fileHandling'
-import { viewerActionLabel, viewerModeFor } from './lib/media'
+import { viewerActionLabel, viewerContinueLabel, viewerModeFor } from './lib/media'
 import { cleanupOrphanMedia, clearMediaBlobs } from './lib/mediaStore'
 import { spin, rouletteOptions } from './lib/roulette'
 import { readHistory, pushHistory, saveHistory } from './lib/searchHistory'
+import { clearPreferences, mergeReadingStates, readPreferences, writePreferences } from './lib/preferences'
 import type { Command as PaletteCommand } from './lib/commands'
 import {
   DEFAULT_ROOM, LIGHTS,
@@ -112,8 +109,8 @@ const MediaViewer = lazy(() => import('./components/MediaViewer').then(m => ({ d
 import {
   ArrowDownUp, ArrowRight, BookOpen, Check, ChevronRight, CircleHelp,
   Home, Library, MoreHorizontal, Plus, Settings,
-  SlidersHorizontal, Sparkles, Star, TrendingUp, X, Pencil, Trash2, LayoutGrid, PanelLeftClose, Compass,
-  PanelLeftOpen, Layers3, BookMarked, Armchair, Sun, Moon, RotateCcw, Camera, EyeOff, Eye, Timer,
+  SlidersHorizontal, Sparkles, Star, X, Pencil, Trash2, LayoutGrid, PanelLeftClose, Compass,
+  PanelLeftOpen, Layers3, Armchair, Sun, Moon, RotateCcw, Camera, EyeOff, Eye,
   CalendarDays, Quote, AlertTriangle, Keyboard, Square, CheckSquare, ListFilter, Command, List, Play, Disc3
 } from 'lucide-react'
 
@@ -121,7 +118,7 @@ import {
 
 const nav = [
  {label:'The Room',icon:Armchair},{label:'Home',icon:Home},{label:'Library',icon:BookOpen},{label:'My Shelves',icon:Library},
- {label:'Smart lists',icon:Layers3},{label:'Timeline',icon:CalendarDays},{label:'Notes',icon:Quote},{label:'Statistics',icon:TrendingUp}
+ {label:'Smart lists',icon:Layers3},{label:'Timeline',icon:CalendarDays},{label:'Notes',icon:Quote}
 ]
 
 type ToastTone = 'info' | 'error'
@@ -146,7 +143,6 @@ const LIBRARY_HEADINGS: Record<string, {title:string;sub:string}> = {
 
 function introFor(page:string,kind:string){
  if(page==='Library'){const h=LIBRARY_HEADINGS[kind]??LIBRARY_HEADINGS.All;return {eyebrow:`THE ARCHIVE / ${page.toUpperCase()}`,title:h.title,sub:h.sub}}
- if(page==='Statistics')return {eyebrow:`THE ARCHIVE / ${page.toUpperCase()}`,title:'A life, in numbers.',sub:'A quiet look back at everything you have explored.'}
  if(page==='Smart lists')return {eyebrow:`THE ARCHIVE / ${page.toUpperCase()}`,title:'Stories in good company.',sub:'Shortcuts that keep themselves up to date — different from the shelves you arrange yourself.'}
  if(page==='Settings')return {eyebrow:`THE ARCHIVE / ${page.toUpperCase()}`,title:'Make it yours.',sub:'Theme, language, backup and the sample archive.'}
  return {eyebrow:`THE ARCHIVE / ${page.toUpperCase()}`,title:'Everything you keep.',sub:'Browse, revisit and keep track of the things you love.'}
@@ -185,13 +181,14 @@ const KIND_ALIASES: Record<string,string> = {
 }
 
 
-const MediaCard = memo(function MediaCard({ item, onOpen, onPick, onQuick, selecting, picked }: { item: Item; onOpen: (i: Item) => void; onPick?: (id: string) => void; onQuick?: (i: Item, by: number) => void; selecting?: boolean; picked?: boolean }) {
+const MediaCard = memo(function MediaCard({ item, onOpen, onPick, onQuick, onContinue, selecting, picked }: { item: Item; onOpen: (i: Item) => void; onPick?: (id: string) => void; onQuick?: (i: Item, by: number) => void; onContinue?: (i: Item) => void; selecting?: boolean; picked?: boolean }) {
  const click = selecting && onPick ? () => onPick(item.id) : () => onOpen(item)
  const quickable = !!onQuick && (item.progress !== undefined || !!pagesProgress(item.pages)) && !['Completed','Dropped'].includes(item.status)
  return <div className={`media-card ${selecting?'selecting':''} ${picked?'picked':''}`} onClick={click}>
   <button className="media-card-open" aria-label={item.title} aria-pressed={selecting?!!picked:undefined} onClick={e=>{e.stopPropagation();click()}}>{selecting&&<span className="pick-mark">{picked?<Check size={14}/>:null}</span>}</button>
   <div className="card-art"><Cover item={item}/><span className="kind-tag">{tx(item.kind)}</span><span className="card-rating">{item.rating>0?<><Star size={12} fill="currentColor"/>{item.rating.toFixed(1)}</>:'—'}</span></div>
   <div className="card-meta"><strong>{item.title}</strong><span>{creatorOf(item)} · {yearOf(item)}</span></div>
+  {onContinue&&item.media?.length&&(item.progress??0)>0&&item.status!=='Completed'&&<button className="card-continue" onClick={e=>{e.stopPropagation();onContinue(item)}}>{tx('Continue')}</button>}
   {quickable&&<span className="card-quick">
    <button className="card-quick-btn" aria-label={`${tx('Add ten pages to')} ${item.title} +10`} onClick={e=>{e.stopPropagation();onQuick!(item,10)}}><span aria-hidden="true">+10</span></button>
    <button className="card-quick-btn" aria-label={`${tx('Finish')} ${item.title} ✓`} onClick={e=>{e.stopPropagation();onQuick!(item,100-(item.progress??0))}}><span aria-hidden="true">✓</span></button>
@@ -252,9 +249,6 @@ function AppInner() {
  /* first-run markers must be reversible without wiping the archive */
  const replayOnboarding=()=>{removeRaw(KEYS.onboarding);setOnboarding(true);notify(t('The guide will start again'))}
  const replayTour=()=>{removeRaw(KEYS.tour);setTour(true);notify(t('Room tour will start again'))}
- /* a focus session is a quiet rhythm, not a stopwatch you have to watch */
- const [focusPhase,setFocusPhase]=useState<'off'|'work'|'rest'>('off')
- const [focusUntil,setFocusUntil]=useState<number|null>(null)
  const [editCase,setEditCase]=useState<0|1>(0)
  const [collapsed,setCollapsed]=useState(()=>readRaw(KEYS.collapsed)==='1')
  const [query,setQuery]=useState(route.q)
@@ -286,9 +280,7 @@ function AppInner() {
  const [showDiagnostics,setShowDiagnostics]=useState(false)
  const [palette,setPalette]=useState(false)
  const [wishlist,setWishlist]=useState<Wish[]>(()=>readWishlist())
- const [profiles,setProfiles]=useState<Profile[]>(()=>readProfiles())
  const [focusLog,setFocusLog]=useState<FocusEntry[]>(()=>readFocusLog())
- const [challenges,setChallenges]=useState<Challenge[]>(()=>readChallenges())
  const [roomLooks,setRoomLooks]=useState<RoomPreset[]>(()=>readRoomPresets())
  const [a11y,setA11y]=useState<A11y>(()=>readA11y())
  const applyArchiveRef=useRef<(raw:unknown,merge:boolean)=>void>(()=>{})
@@ -319,13 +311,17 @@ function AppInner() {
    try{return window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch{return 'light'}
  })
  const bumpProgress=(item:Item,by:number)=>{
-   const counted=pagesProgress(item.pages)
    const next=Math.max(0,Math.min(100,(item.progress??0)+by))
-   const patch:Partial<Item>={progress:next,status:next>=100?'Completed':item.status==='Want to read'?'Reading':item.status}
-   if(counted&&item.pages)patch.pages=item.pages.replace(/\d+/,String(pageFromProgress(next,counted.total)))
-   setItems(prev=>prev.map(i=>i.id===item.id?withStatus({...i,...patch},patch.status!,new Date().toISOString()):i))
+   setItems(prev=>prev.map(i=>i.id===item.id?applyProgress(i,next):i))
    notify(next>=100?`${t('Finished')} ${item.title}`:`${by} ${tp('pages',by)} ${t('added to')} ${item.title}`)
  }
+ const finishItem=(item:Item)=>{
+   if(item.status==='Completed'&&(item.progress??0)>=100)return
+   setItems(prev=>prev.map(i=>i.id===item.id?applyProgress(i,100):i))
+   const next=nextUnread(items,item)??nextVolume(items,item)
+   notify(`${t('Finished')} ${item.title}`,next?{label:t('Next volume'),run:()=>{setSelected(null);setViewerId(next.id)}}:undefined)
+ }
+ const openViewer=useCallback((item:Item)=>{setSelected(null);setViewerId(item.id)},[])
  const shareList=async()=>{
    const text=items.slice(0,40).map(i=>`${i.title} — ${i.creator}`).join('\n')
    try{
@@ -347,9 +343,6 @@ function AppInner() {
 const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this browser is out of room'),undefined,'error')}return ok}
  const cuesOn=ambience!=='off'&&!roomConfig.calm
  const roomHour=roomConfig.hour??(clock.getHours()+clock.getMinutes()/60)
- const focusActive=focusPhase!=='off'
- const focusDim=focusPhase==='work'&&roomConfig.focus.dim?0.7:1
- const ambienceDuck=focusPhase==='work'&&roomConfig.focus.duck?0.45:1
  /* the room clock only matters while the room is on screen — other pages do not re-render every half minute */
  useEffect(()=>{
    if(page!=='The Room')return
@@ -358,35 +351,15 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    const timer=window.setInterval(refresh,30000)
    return()=>window.clearInterval(timer)
  },[page])
- /* the timer keeps its own time, so switching pages never loses a session */
- useEffect(()=>{
-   if(focusUntil===null)return
-   /* one timer for the whole session, not four ticks a second for twenty-five minutes */
-   const id=window.setTimeout(()=>{
-     setFocusUntil(null)
-     if(roomConfig.focus.bell)playCue('bell',cuesOn)
-     if(focusPhase==='work'){
-       setRoomConfig({...roomConfig,focus:{...roomConfig.focus,sessions:roomConfig.focus.sessions+1}},false)
-       setFocusLog(prev=>{const next=addFocusSession(prev,roomConfig.focus.work);saveFocusLog(next);return next})
-       setFocusPhase('rest')
-       setFocusUntil(Date.now()+roomConfig.focus.rest*60000)
-       notify(`${t('Well done')} — ${roomConfig.focus.rest} ${tp('minutes',roomConfig.focus.rest)} ${t('to breathe')}`)
-     }else{
-       setFocusPhase('off')
-       notify(t('Break over — back to the room'))
-     }
-   },Math.max(0,focusUntil-Date.now()))
-   return()=>window.clearTimeout(id)
- },[focusUntil,focusPhase,roomConfig,cuesOn,notify,setRoomConfig])
  /* after a while of doing nothing the controls step back and the room is simply there */
  useEffect(()=>{
-   if(page!=='The Room'||photo||tour||modal||selected||customizing||sitting||zen||focusActive)return
+   if(page!=='The Room'||photo||tour||modal||selected||customizing||sitting||zen)return
    const idle=window.setTimeout(()=>setZen(true),20000)
    const wake=()=>{window.clearTimeout(idle);window.setTimeout(()=>setZen(false),0)}
    window.addEventListener('pointermove',wake,{passive:true})
    window.addEventListener('keydown',wake)
    return()=>{window.clearTimeout(idle);window.removeEventListener('pointermove',wake);window.removeEventListener('keydown',wake)}
- },[page,photo,tour,modal,selected,customizing,sitting,zen,focusActive])
+ },[page,photo,tour,modal,selected,customizing,sitting,zen])
  const finishTour=()=>{setTour(false);writeRaw(KEYS.tour,'done')}
  /* if a card or a dialog is already open the visitor is busy — the tour can wait */
  const busy = useRef(false)
@@ -501,7 +474,25 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
  }
  const exportRoom=()=>{downloadText('memento-room.json',JSON.stringify(roomConfig,null,2),'application/json');notify(t('Room exported as JSON'))}
  const importRoom=async(e:ChangeEvent<HTMLInputElement>)=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;try{setRoomConfig(normalizeRoom(JSON.parse(await readFileText(file))));setEditCase(0);notify(t('Room imported'))}catch{notify(t('That file is not a room config'))}}
- const exportArchive=()=>{const payload={app:'memento',version:1,schemaVersion:readSchemaVersion(),exportedAt:new Date().toISOString(),items,shelves,room:roomConfig};downloadText('memento-archive.json',JSON.stringify(payload,null,2),'application/json');markExported();setBackup(false);writeSchemaVersion();notify(t('Archive exported as JSON'))}
+ const applyPreferencesFromStorage=()=>{
+   const nextTheme=readRaw(KEYS.theme)
+   if(nextTheme==='dark'||nextTheme==='light')setTheme(nextTheme)
+   else{try{setTheme(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{setTheme('light')}}
+   const nextLang=readLang()
+   if(nextLang==='ru'){if(dictionaryReady())setLang('ru');else void ensureDictionary('ru').then(()=>setLang('ru'))}else setLang('en')
+   const rawScale=Number(readRaw(KEYS.fontScale))
+   if(rawScale>=90&&rawScale<=120)setScale(rawScale)
+   setAmbience(readAmbience())
+   window.dispatchEvent(new Event('memento-preferences'))
+   setGoal(readGoal())
+   setWishlist(readWishlist())
+   setViews(readViews())
+   setRoomLooks(readRoomPresets())
+   const nextA11y=readA11y();setA11y(nextA11y);applyA11y(nextA11y)
+   setHistory(readHistory())
+   setFocusLog(readFocusLog())
+ }
+ const exportArchive=()=>{const payload={app:'memento',version:1,schemaVersion:readSchemaVersion(),exportedAt:new Date().toISOString(),items,shelves,room:roomConfig,preferences:readPreferences()};downloadText('memento-archive.json',JSON.stringify(payload,null,2),'application/json');markExported();setBackup(false);writeSchemaVersion();notify(t('Archive exported as JSON'))}
  const exportCsv=()=>{downloadText('memento-library.csv',itemsToCsv(items),'text/csv;charset=utf-8');markExported();setBackup(false);notify(t('Archive exported as CSV'))}
  const exportReadings=()=>{downloadText('memento-readings.csv',readingsToCsv(items),'text/csv;charset=utf-8');notify(t('Reading history exported as CSV'))}
  const exportGoodreads=()=>{downloadText('memento-goodreads.csv',itemsToGoodreadsCsv(items),'text/csv;charset=utf-8');markExported();setBackup(false);notify(t('Goodreads CSV exported'))}
@@ -538,7 +529,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
  const clearLocal=()=>{
    DATA_KEYS.forEach(removeRaw)
    removeRaw(KEYS.onboarding)
-   clearWishlist();clearProfiles();clearFocusLog();clearChallenges();clearRoomPresets()
+   clearWishlist();clearFocusLog();clearRoomPresets()
    clearSnapshots()
    clearAllCaches()
    void clearMediaBlobs()
@@ -548,7 +539,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    setSample(false)
    setOnboarding(true)
    setItems([]);setShelves([]);setRoomConfig(DEFAULT_ROOM);setTheme('light');setGoal(readGoal());setBackup(false)
-   setLang('en');setScale(100);setTrash([]);setViews([]);setSnapshotAt('');setSnapshots([]);setWishlist([]);setProfiles([]);setFocusLog([]);setChallenges([]);setRoomLooks([]);setA11y({contrast:false,readable:false});setHistory([])
+   setLang('en');setScale(100);setTrash([]);setViews([]);setSnapshotAt('');setSnapshots([]);setWishlist([]);setFocusLog([]);setRoomLooks([]);setA11y({contrast:false,readable:false});setHistory([])
    setModal(null);setSelected(null);setViewerId(null);setRoomPlayerId(null);setActiveShelf('')
    notify(t('Local data cleared — this browser is empty again'))
  }
@@ -634,6 +625,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    const checked=checkArchive(raw)
    if(!checked.ok){notify(checked.reason==='newer version'?t('This archive was made by a newer version of Memento'):t('That file is not a Memento archive'));return}
    const {archive,legacy}=checked
+   const beforePrefs=readPreferences()
    const incoming=normalizeItems(archive.items)
    const incomingShelves=normalizeShelves(archive.shelves)
    const migrated=legacy?migrate(incoming,incomingShelves):{items:incoming,shelves:incomingShelves}
@@ -651,13 +643,18 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
        })
        return next
      })
+     if(archive.preferences&&typeof archive.preferences==='object'){
+       const prefs=archive.preferences as Record<string,unknown>
+       if(prefs.reading)mergeReadingStates(prefs.reading)
+     }
      notify(`${t('Imported')} ${result.added} ${t('new')}, ${result.updated} ${t('updated')}${legacy?` — ${t('older archive migrated')}`:''}`)
    }else{
      const before={items,shelves,room:roomConfig}
      setItems(migrated.items)
      setShelves(migrated.shelves)
      if(archive.room)setRoomConfig(normalizeRoom(archive.room))
-     notify(`${t('Imported')} ${migrated.items.length} ${tp('objects',migrated.items.length)}${legacy?` — ${t('older archive migrated')}`:''}`,{label:t('Undo'),run:()=>{setItems(before.items);setShelves(before.shelves);setRoomConfig(before.room)}})
+     if(archive.preferences){clearPreferences();writePreferences(archive.preferences);applyPreferencesFromStorage()}
+     notify(`${t('Imported')} ${migrated.items.length} ${tp('objects',migrated.items.length)}${legacy?` — ${t('older archive migrated')}`:''}`,{label:t('Undo'),run:()=>{setItems(before.items);setShelves(before.shelves);setRoomConfig(before.room);clearPreferences();writePreferences(beforePrefs);applyPreferencesFromStorage()}})
    }
    setSample(false)
    writeSchemaVersion()
@@ -778,30 +775,10 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
  const onDragChange=useCallback((active:boolean)=>{if(active)beginDrag()},[beginDrag])
  const toggleWishItem=(item:Item)=>{const next=toggleWish(wishlist,item);setWishlist(next);if(kept(saveWishlist(next)))notify(next.some(w=>w.id===item.id)?t('Added to the wishlist'):t('Removed from the wishlist'))}
  const pickForMe=()=>{const picked=spin(rouletteOptions(items));if(picked)itemClick(picked);else notify(t('Nothing waiting on the shelves right now'))}
- const saveProfile=(name:string)=>{const next=upsertProfile(profiles,makeProfile(name,items,shelves,roomConfig));setProfiles(next);if(kept(saveProfiles(next)))notify(`${t('Saved library')} “${name}”`)}
- const loadProfile=(id:string)=>{
-   const found=profiles.find(p=>p.id===id);if(!found)return
-   const before={items,shelves,room:roomConfig}
-   setItems(found.items);setShelves(normalizeShelves(found.shelves));if(found.room)setRoomConfig(normalizeRoom(found.room))
-   notify(`${t('Opened library')} “${found.name}”`,{label:t('Undo'),run:()=>{setItems(before.items);setShelves(before.shelves);setRoomConfig(before.room)}})
- }
- const removeProfile=(id:string)=>{const next=profiles.filter(p=>p.id!==id);setProfiles(next);kept(saveProfiles(next))}
  const saveRoomLook=(name:string)=>{const next=upsertPreset(roomLooks,makeRoomPreset(name,roomConfig));setRoomLooks(next);if(kept(saveRoomPresets(next)))notify(`${t('Saved room look')} “${name}”`)}
  const applyRoomLook=(id:string)=>{const found=roomLooks.find(p=>p.id===id);if(!found)return;setRoomConfig(normalizeRoom(found.config));notify(`${t('Applied room look')} “${found.name}”`)}
  const removeRoomLook=(id:string)=>{const next=roomLooks.filter(p=>p.id!==id);setRoomLooks(next);kept(saveRoomPresets(next))}
- const updateChallenges=(next:Challenge[])=>{setChallenges(next);kept(saveChallenges(next))}
  const rememberSearch=(value:string)=>{const next=pushHistory(value,history);if(next!==history){setHistory(next);saveHistory(next)}}
- const startFocus=()=>{
-   if(focusActive){
-     setFocusPhase('off');setFocusUntil(null)
-     notify(t('Focus timer stopped'))
-     return
-   }
-   const seconds=roomConfig.focus.work*60
-   setFocusPhase('work')
-   setFocusUntil(Date.now()+seconds*1000)
-   notify(`${t('Focusing for')} ${roomConfig.focus.work} ${tp('minutes',roomConfig.focus.work)}`)
- }
  /* rebuilt every render: a memo here once handed the palette a stale archive to export */
  const commands:PaletteCommand[]=[
    ...nav.map(entry=>({id:`nav-${entry.label}`,label:entry.label,hint:'Open',group:'Navigate',run:()=>openPage(entry.label)})),
@@ -809,7 +786,6 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    {id:'nav-about',label:'About',hint:'Open',group:'Navigate',run:()=>openPage('About')},
    {id:'add',label:'Add to archive',hint:'New object',group:'Actions',run:openAdd},
    {id:'pick',label:'Pick for me',hint:'Roulette',group:'Actions',run:pickForMe},
-   {id:'focus',label:focusActive?'Stop focus timer':'Start focus',hint:'Focus',group:'Actions',run:startFocus},
    {id:'theme',label:theme==='light'?'Switch to the dark room':'Switch to the daylight room',hint:'Theme',group:'View',run:()=>setTheme(theme==='light'?'dark':'light')},
    {id:'export',label:'Export archive',hint:'Backup',group:'Actions',run:exportArchive},
    {id:'print',label:'Print',hint:'Paper',group:'View',run:()=>window.print()},
@@ -828,20 +804,9 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    } else notify(`${t('On')} “${shelf.name}”`)
    setActiveShelf(shelf.id);setView('shelf');setQuery('');setKindFilter('All');navigate('My Shelves');setCustomizing(false);setFound(i.id)
  }
- const genreRows=useMemo(()=>{const m=new Map<string,number>();items.forEach(i=>{for(const g of [i.genre,...(i.genres??[])])if(g)m.set(g,(m.get(g)||0)+1)});return [...m.entries()].sort((x,y)=>y[1]-x[1]).slice(0,5)},[items])
- const kindRows=useMemo(()=>{const m=new Map<string,number>();items.forEach(i=>m.set(i.kind,(m.get(i.kind)||0)+1));return [...m.entries()].sort((x,y)=>y[1]-x[1])},[items])
- const ratingRows=useMemo(()=>[5,4,3,2,1].map(n=>({n,count:items.filter(i=>i.rating===n).length})),[items])
- const maxRating=Math.max(1,...ratingRows.map(r=>r.count))
- const maxGenre=Math.max(1,...genreRows.map(r=>r[1]))
- const maxKind=Math.max(1,...kindRows.map(r=>r[1]))
- const ratedCount=useMemo(()=>items.filter(i=>i.rating>0).length,[items])
  const tagChips=useMemo(()=>topTags(items,10),[items])
  const yearChips=useMemo(()=>[...new Set(items.map(i=>i.year).filter(y=>/^\d{4}$/.test(y||'')))].sort().reverse(),[items])
  const genreChips=useMemo(()=>[...new Set(items.flatMap(i=>[i.genre,...(i.genres??[])]).filter(Boolean))].sort(compareText).slice(0,24),[items])
- const noteTotals=useMemo(()=>countNotes(items),[items])
- const seriesTotals=useMemo(()=>seriesStats(items),[items])
- const labelTotals=useMemo(()=>tagCounts(items),[items])
- const maxTag=labelTotals[0]?.[1]||1
  const collections=useMemo(()=>{
    const going=(i:Item)=>['Reading','Watching','Playing','In rotation'].includes(i.status||'')
    const done=(i:Item)=>i.status==='Completed'
@@ -866,10 +831,6 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
  const cardWindow = useCardWindow(shownCards, gridKey)
  /* the sections read the whole library, newest first — by the day it actually arrived */
  const heroItems=useMemo(()=>sortByAdded(items.filter(i=>i.kind==='Book')).slice(0,9),[items])
- const cinemaItems=useMemo(()=>sortByAdded(items.filter(i=>i.kind==='Movie'||i.kind==='TV Series')).slice(0,4),[items])
- const gamesItems=useMemo(()=>sortByAdded(items.filter(i=>i.kind==='Game')).slice(0,4),[items])
- const mangaItems=useMemo(()=>sortByAdded(items.filter(i=>i.kind==='Manga'||i.kind==='Comic')).slice(0,9),[items])
- const musicItems=useMemo(()=>sortByAdded(items.filter(i=>i.kind==='Music Album')).slice(0,4),[items])
  const recent=useMemo(()=>sortByAdded(items).slice(0,5),[items])
  const ongoing=useMemo(()=>items.filter(i=>['Reading','Playing','Watching'].includes(i.status)),[items])
  const finishedThisWeek=useMemo(()=>items.filter(i=>{
@@ -879,7 +840,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    return Number.isFinite(time)&&Date.now()-time<=7*86400000
  }).slice(0,3),[items])
  const sectionTitle=(title:string,sub:string,action?:()=>void)=> <div className="section-heading"><div><h2>{t(title)}</h2><p>{t(sub)}</p></div>{action&&<button className="text-link" onClick={action}>{t('View all')} <ArrowRight size={14}/></button>}</div>
- const card=(item:Item)=><MediaCard key={item.id} item={item} onOpen={itemClick} onPick={togglePicked} onQuick={bumpProgress} selecting={selecting} picked={picked.has(item.id)}/>
+ const card=(item:Item)=><MediaCard key={item.id} item={item} onOpen={itemClick} onPick={togglePicked} onQuick={bumpProgress} onContinue={openViewer} selecting={selecting} picked={picked.has(item.id)}/>
  /* dialogs and the toast stay one beat after they close, so they can fade out */
  const detailView=usePresence(selected)
  const panelView=usePresence(customizing||null)
@@ -897,7 +858,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    <div className="sidebar-bottom"><button className={`nav-item ${page==='Settings'?'active':''}`} onClick={()=>openPage('Settings')} title={t('Settings')} aria-label={t('Settings')}><Settings size={16}/>{!collapsed&&<span>{t('Settings')}</span>}</button><div className="profile"><div className="avatar">M</div>{!collapsed&&<div><strong>{t('My Archive')}</strong><small>{t('Personal collection')}</small></div>}<MoreHorizontal size={16}/></div></div>
   </aside>
   <main className="main-area" id="main" tabIndex={-1}>
-   <header className="topbar"><div className="breadcrumbs"><span>{t('YOUR ARCHIVE')}</span><ChevronRight size={14}/><b>{t(page).toUpperCase()}</b></div><div className="top-actions"><SearchField label={t('Search your collection')} ariaLabel={t('Search your collection')} placeholder={t('Search your universe...')} value={query} onChange={onSearch} shortcut="⌘ K" inputRef={searchRef}/><div className="top-group" role="group" aria-label={t('The room and its sound')}><AmbiencePlayer onKindChange={setAmbience} duck={ambienceDuck}/><button className="icon-btn theme-toggle" aria-label={t(theme==='light'?'Switch to the dark room':'Switch to the daylight room')} aria-pressed={theme==='dark'} title={t(theme==='light'?'Dark room':'Daylight room')} onClick={()=>setTheme(theme==='light'?'dark':'light')}><Sun size={14} className={theme==='light'?'lit':''}/><Moon size={14} className={theme==='dark'?'lit':''}/></button></div><button className="icon-btn" aria-label={t('Command palette')} title={`${t('Command palette')} (⌘P)`} onClick={()=>setPalette(true)}><Command size={16}/></button><button className="icon-btn" aria-label={t('Keyboard shortcuts')} title={`${t('Keyboard shortcuts')} (?)`} onClick={()=>setShortcuts(true)}><Keyboard size={16}/></button><button className="icon-btn" aria-label={t('About this archive')} title={t('About this archive')} onClick={()=>openPage('About')}><CircleHelp size={16}/></button><button className="add-btn" onClick={openAdd} title={t('Add an object to your archive')}><Plus size={16}/> {t('Add to archive')}</button></div></header>
+   <header className="topbar"><div className="breadcrumbs"><span>{t('YOUR ARCHIVE')}</span><ChevronRight size={14}/><b>{t(page).toUpperCase()}</b></div><div className="top-actions"><SearchField label={t('Search your collection')} ariaLabel={t('Search your collection')} placeholder={t('Search your universe...')} value={query} onChange={onSearch} shortcut="⌘ K" inputRef={searchRef}/><div className="top-group" role="group" aria-label={t('The room and its sound')}><AmbiencePlayer onKindChange={setAmbience}/><button className="icon-btn theme-toggle" aria-label={t(theme==='light'?'Switch to the dark room':'Switch to the daylight room')} aria-pressed={theme==='dark'} title={t(theme==='light'?'Dark room':'Daylight room')} onClick={()=>setTheme(theme==='light'?'dark':'light')}><Sun size={14} className={theme==='light'?'lit':''}/><Moon size={14} className={theme==='dark'?'lit':''}/></button></div><button className="icon-btn" aria-label={t('Command palette')} title={`${t('Command palette')} (⌘P)`} onClick={()=>setPalette(true)}><Command size={16}/></button><button className="icon-btn" aria-label={t('Keyboard shortcuts')} title={`${t('Keyboard shortcuts')} (?)`} onClick={()=>setShortcuts(true)}><Keyboard size={16}/></button><button className="icon-btn" aria-label={t('About this archive')} title={t('About this archive')} onClick={()=>openPage('About')}><CircleHelp size={16}/></button><button className="add-btn" onClick={openAdd} title={t('Add an object to your archive')}><Plus size={16}/> {t('Add to archive')}</button></div></header>
     {(!saveOk||backup)&&!noticeHidden&&<div className="shell-notice compact" role="status">
       {!saveOk
         ? <><AlertTriangle size={14} aria-hidden="true"/><span>{t('This browser isn’t saving your changes — they live in this tab only.')}</span><button className="text-link" onClick={exportArchive}>{t('Export now')}</button></>
@@ -906,8 +867,8 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
     <UpdateBanner open={updateReady} onReload={applyUpdate} onDismiss={()=>setUpdateReady(false)}/>
    <div className={`page-scroll ${page==='The Room'?'room-scroll':''}`}>
     {page==='The Room'&&<div className={`room-page ${items.length===0?'is-empty':''} ${photo?'photo-mode':''} ${customizing?'panel-open':''} ${sitting?'sitting':''} ${zen?'zen':''} ${windowPeek?'peeking':''}`}>{items.length===0&&<FirstRun onAdd={openAdd} onRestore={restoreSample}/>}
-      <RoomBoundary><Suspense fallback={<RoomLoading/>}><Room3D hour={Math.round(roomHour*12)/12} onPurr={onPurr} onWindow={onWindow} peeking={windowPeek} items={items} config={roomConfig} shelves={shelves} onOpen={itemClick} activeShelf={activeShelf} sheetOpen={customizing} focusShelf={focusShelf} focusItem={peek??selected?.id??null} onClearFocus={onClearFocus} onMoveProp={onMoveProp} onMoveBook={moveBook} onMoveItem={moveItem} onDragChange={onDragChange} focusDim={focusDim} weather={ambience} turntable={!!roomPlayerItem} sitting={sitting} lite={roomLite} software={softwareRoom}/></Suspense></RoomBoundary>
-      {roomPlayerItem&&<RoomPlayer item={roomPlayerItem} autoPlay onClose={()=>setRoomPlayerId(null)} onOpenViewer={()=>{setRoomPlayerId(null);setViewerId(roomPlayerItem.id)}} onProgress={percent=>{setItems(prev=>prev.map(i=>i.id===roomPlayerItem.id?{...i,progress:Math.max(0,Math.min(100,Math.round(percent)))}:i))}}/>}
+      <RoomBoundary><Suspense fallback={<RoomLoading/>}><Room3D hour={Math.round(roomHour*12)/12} onPurr={onPurr} onWindow={onWindow} peeking={windowPeek} items={items} config={roomConfig} shelves={shelves} onOpen={itemClick} activeShelf={activeShelf} sheetOpen={customizing} focusShelf={focusShelf} focusItem={peek??selected?.id??null} onClearFocus={onClearFocus} onMoveProp={onMoveProp} onMoveBook={moveBook} onMoveItem={moveItem} onDragChange={onDragChange} weather={ambience} turntable={!!roomPlayerItem} sitting={sitting} lite={roomLite} software={softwareRoom}/></Suspense></RoomBoundary>
+      {roomPlayerItem&&<RoomPlayer item={roomPlayerItem} autoPlay onClose={()=>setRoomPlayerId(null)} onOpenViewer={()=>{setRoomPlayerId(null);setViewerId(roomPlayerItem.id)}} onProgress={percent=>{setItems(prev=>prev.map(i=>i.id===roomPlayerItem.id?applyProgress(i,percent):i))}}/>}
       {roomList&&<RoomList shelves={shelves} items={items} onOpen={item=>{setRoomList(false);itemClick(item)}} onClose={()=>setRoomList(false)}/>}
       <div className={`room-hud ${peek?'peeking':''}`}>
         <div className="sr-only" role="status" aria-live="polite">{shelfSpoken}</div>
@@ -920,7 +881,6 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
         <div className="room-bottom">
           <div className="room-chips">{shelves.map(s=><button key={s.id} className={activeShelf===s.id?'on':''} aria-pressed={activeShelf===s.id} title={`${s.name} — ${s.ids.length} ${tp('objects',s.ids.length)}`} onClick={()=>{setPeek(null);setActiveShelf(s.id);setFocusShelf(prev=>prev===s.id?null:s.id)}}><span>{s.name}</span><b aria-hidden="true">{s.ids.length}</b></button>)}</div>
           <div className="room-tools">
-            <button className={`room-tool ${focusActive?'on':''}`} aria-label={focusActive?t('Stop focus timer'):`${t('Focus for')} ${roomConfig.focus.work} ${tp('minutes',roomConfig.focus.work)}`} title={focusActive?t('Stop focus timer'):`${t('Focus for')} ${roomConfig.focus.work} ${tp('minutes',roomConfig.focus.work)}`} onClick={startFocus}><Timer size={16}/></button>
             <button className={`room-tool ${roomList?'on':''}`} aria-label={t('Room as a list')} title={t('Room as a list')} aria-pressed={roomList} onClick={()=>setRoomList(v=>!v)}><List size={16}/></button>
             <button className="room-tool" aria-label={t('How the room works')} title={t('How the room works')} onClick={()=>setTour(true)}><Compass size={16}/></button>
             <button className={`room-tool ${zen?'on':''}`} aria-label={zen?t('Bring the controls back'):t('Just be here')} title={zen?t('Bring the controls back'):t('Just be here')} onClick={()=>setZen(!zen)}>{zen?<Eye size={16}/>:<EyeOff size={16}/>}</button>
@@ -928,7 +888,6 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
             <button className="room-tool" aria-label={t('Take a photo')} title={t('Take a photo')} onClick={()=>{setCustomizing(false);setPhoto(true)}}><Camera size={16}/></button>
           </div>
         </div>
-        {focusActive&&!photo&&focusUntil!==null&&<FocusPill phase={focusPhase==='work'?'work':'rest'} until={focusUntil} sessions={roomConfig.focus.sessions} onStop={startFocus}/>}
         {windowPeek&&!photo&&<div className="sit-pill"><Eye size={14}/><span>{t('Looking out of the window')}</span><button onClick={()=>setWindowPeek(false)}>{t('Back to the shelves')} <kbd>Esc</kbd></button></div>}
         {zen&&!photo&&!windowPeek&&<button className="wake-pill" aria-label={t('Show the controls')} onClick={()=>setZen(false)}><b>{t('Show the controls')}</b></button>}
         {sitting&&!photo&&<div className="sit-pill"><Armchair size={14}/><span>{t('Taking it all in')}</span><button onClick={()=>setSitting(false)}>{t('Stand up')} <kbd>Esc</kbd></button></div>}
@@ -946,34 +905,26 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
     {page==='Home'&&<div className={`home-page ${items.length===0?'is-empty':''}`}>{items.length===0&&<FirstRun onAdd={openAdd} onRestore={restoreSample}/>}
       {sample&&items.length>0&&<div className="sample-banner" role="status"><Sparkles size={14} aria-hidden="true"/><span>{t('This is a sample archive — {n} objects to look around. Clear it or make it yours.').replace('{n}',`${items.length} ${tp('objects',items.length)}`)}</span><button className="outline-btn" onClick={startEmpty}>{t('Start empty')}</button><button className="text-link" onClick={()=>setSample(false)}>{t('Keep exploring')}</button></div>}
       <section className="welcome"><div><div className="eyebrow"><span className="eyebrow-line"/> {formatDayHeading(new Date())}</div><h1>{t('A home for')} <em>{t('everything.')}</em></h1><p>{t('A soft place for the stories, worlds and sounds you carry with you.')}</p></div><div className="welcome-note"><Sparkles size={16} aria-hidden="true"/><span>{t('Every collection tells a story.')}</span></div></section>
-      <GoalCard items={items} goal={goal} onSave={changeGoal} focusedMinutes={roomConfig.focus.sessions*roomConfig.focus.work}/>
+      <GoalCard items={items} goal={goal} onSave={changeGoal} focusedMinutes={focusMinutes(focusLog)}/>
       <Recommendations items={items} onOpen={itemClick}/>
       <div className="section-actions"><RouletteButton items={items} onPick={itemClick} onEmpty={()=>notify(t('Nothing waiting on the shelves right now'))}/></div>
       {ongoing.length>0&&<section className="featured-section continue-section"><div className="section-heading"><div><div className="eyebrow">{t('PICK UP WHERE YOU LEFT OFF')}</div><h2>{t('Still in progress.')}</h2><p>{t('A quiet nudge toward the things you have not finished yet.')}</p></div></div><div className="library-grid">{ongoing.slice(0,6).map(card)}</div></section>}
       <section className="featured-section"><div className="section-heading"><div><div className="eyebrow">{t('01 / THE READING ROOM')}</div><h2>{t('Freshly placed')}</h2><p>{t('A few new chapters, with room left for the rest.')}</p></div><button className="text-link" onClick={()=>openPage('My Shelves')}>{t('Explore all shelves')} <ArrowRight size={14}/></button></div><BookShelf items={heroItems} onOpen={itemClick} decorVariant="plant"/><div className="shelf-caption"><span><BookOpen size={14}/> {t('THE WALNUT BOOKCASE')}</span><span>{t('A LITTLE CORNER OF HOME')} <i/> {t('ROOM FOR MORE')}</span></div></section>
-      <section className="display-section">{sectionTitle('A life in frames','Films that found a place on your wall.',()=>openPage('Movies & TV'))}<div className="poster-wall">{cinemaItems.map((i,idx)=><button key={i.id} className={`poster poster-${idx}`} onClick={()=>itemClick(i)}><Cover item={i}/><span className="poster-caption">{i.title}</span></button>)}</div></section>
-      <section className="display-section">{sectionTitle('The game cabinet','Other worlds, just a save file away.',()=>openPage('Games'))}<div className="game-row">{gamesItems.map(i=><button key={i.id} className="game-box" onClick={()=>itemClick(i)}><Cover item={i}/><div><b>{i.title}</b><span>{i.creator}</span></div></button>)}</div></section>
-      <section className="display-section">{sectionTitle('Manga, spine by spine','A growing archive of ink and imagination.',()=>openPage('Books & Manga'))}<BookShelf items={mangaItems} onOpen={itemClick} compact decorVariant="frame"/><div className="shelf-caption"><span><BookMarked size={14}/> {t('THE MANGA WALL')}</span><span>{String(mangaItems.length).padStart(2,'0')} {tp('volumes', mangaItems.length).toUpperCase()} <i/> {String(new Set(mangaItems.map(i=>i.creator)).size).padStart(2,'0')} {t('SERIES')}</span></div></section>
-      <section className="display-section">{sectionTitle('The listening room','Records for every version of you.',()=>openPage('Music'))}<div className="vinyl-row">{musicItems.map((i,idx)=><button className="vinyl-item" key={i.id} onClick={()=>itemClick(i)}><div className={`vinyl-disc disc-${idx}`}><div className="vinyl-label"><Cover item={i}/></div></div><div><b>{i.title}</b><span>{i.creator}</span></div></button>)}</div></section>
       <section className="bottom-grid"><div className="recent-panel"><div className="section-heading"><div><h2>{t('Recently added')}</h2><p>{t('Freshly placed on your shelves.')}</p></div><button className="text-link" onClick={()=>openPage('My Shelves')}>{t('All activity')} <ArrowRight size={14}/></button></div><div className="recent-list">{recent.slice(0,4).map(i=><button key={i.id} onClick={()=>itemClick(i)}><Cover item={i}/><span><b>{i.title}</b><small>{i.kind} · {i.date}</small></span><ChevronRight size={14}/></button>)}</div></div><div className="enjoy-panel"><div className="section-heading"><div><h2>{t('Finished this week')}</h2><p>{t('Little by little.')}</p></div></div>{finishedThisWeek.map(i=><button className="progress-item" key={i.id} onClick={()=>itemClick(i)}><Cover item={i}/><span className="progress-info"><b>{i.title}</b><small>{t('Completed')} · {lastFinished(i)}</small><Check size={14}/></span></button>)}{finishedThisWeek.length===0&&<p className="empty-note">{t('Nothing finished this week yet.')}</p>}</div></section>
+      {wishlist.length>0&&<WishlistPanel wishes={wishlist} onRemove={id=>{const next=wishlist.filter(w=>w.id!==id);setWishlist(next);saveWishlist(next)}} onPick={wish=>{const found=items.find(i=>i.id===wish.id);if(found)itemClick(found);else notify(`${t('A good pick')}: ${wish.title}`)}} onEmpty={()=>notify(t('Nothing on the wishlist yet — open anything and add it.'))}/>}
     </div>}
     {page==='My Shelves'&&(shelves.length===0?<div className="shelves-page"><div className="empty-state"><Library size={28}/><h3>{t('No shelves yet.')}</h3><p>{t('Create a shelf to give your collection a place to live.')}</p><button className="add-btn" onClick={openNewShelf}><Plus size={14}/> {t('Create your first shelf')}</button></div></div>:<div className="shelves-page"><div className="page-intro"><div className="eyebrow">{t('YOUR PERSONAL ARCHIVE')}</div><h1>{t('Rooms for')} <em>{t('everything.')}</em></h1><p>{t('Each shelf is a little world of its own. Arrange it just the way you like.')}</p></div><div className="shelf-toolbar"><div className="shelf-tabs">{shelves.map(s=><button key={s.id} className={`selected ${activeShelf===s.id?'is-active':''}`} aria-pressed={activeShelf===s.id} onClick={()=>setActiveShelf(s.id)}>{s.name}</button>)}</div><div className="toolbar-right"><button className={`view-toggle ${view==='shelf'?'chosen':''}`} aria-label={t('Shelf view')} aria-pressed={view==='shelf'} onClick={()=>setView('shelf')}><Library size={16}/></button><button className={`view-toggle ${view==='gallery'?'chosen':''}`} aria-label={t('Gallery view')} aria-pressed={view==='gallery'} onClick={()=>setView('gallery')}><LayoutGrid size={16}/></button><button className="outline-btn" onClick={openNewShelf}><Plus size={14}/> {t('New shelf')}</button></div></div><div className="active-shelf-info"><div><span className="eyebrow">{t('COLLECTION')} / {String(shelves.findIndex(s=>s.id===activeShelf)+1).padStart(2,'0')}</span><h2>{currentShelf.name}</h2><p>{subtitleOf(currentShelf.subtitle)}</p></div><div className="shelf-stats"><span><b>{currentShelf.ids.length.toString().padStart(2,'0')}</b> {tp('objects', currentShelf.ids.length).toUpperCase()}</span><button className="icon-btn" aria-label={t('Edit this shelf')} title={t('Edit this shelf')} onClick={()=>openEditShelf(currentShelf)}><SlidersHorizontal size={16}/></button></div></div>
       {view==='shelf'?<div className="large-shelf-wrap"><BookShelf items={currentShelfItems} onOpen={itemClick} onReorder={ids=>setShelves(prev=>prev.map(s=>s.id===currentShelf.id?{...s,ids}:s))} highlight={found} onFill={openFill} decorVariant={shelfDecorFor(currentShelf)}/><div className="shelf-caption"><span><Library size={14}/> {currentShelf.name.toUpperCase()}</span><span>{currentShelf.ids.length?<>{t('DRAG BOOKS TO REARRANGE')} <i/> {currentShelf.ids.length} {tp('objects', currentShelf.ids.length).toUpperCase()}</>:t('AN EMPTY SHELF — ROOM FOR WHAT COMES NEXT')}</span></div></div>:<div className="gallery-grid">{currentShelfItems.map(card)}</div>}{view==='gallery'&&currentShelfItems.length===0&&<div className="empty-state"><Library size={28}/><h3>{t('This shelf is empty.')}</h3><p>{t('Pick objects from your library to fill it.')}</p><button className="add-btn" onClick={openFill}><Plus size={14}/> {t('Choose from your archive')}</button></div>}
       <div className="shelf-edit-row"><span><Sparkles size={14} aria-hidden="true"/> {t('Take it with you — wherever home is next.')}</span><span className="shelf-edit-actions"><button className="text-link" onClick={openFill}><Library size={14}/> {t('Choose from your archive')}</button><button className="text-link" onClick={openAdd}>{t('Add an object')} <Plus size={14}/></button></span></div>
       <div className="all-shelves">{sectionTitle('Your other rooms','A different shelf for every kind of love.')}{shelves.filter(s=>s.id!==activeShelf).map(makeShelf)}</div>
      </div>)}
-    {page==='Timeline'&&<div className="library-page"><Suspense fallback={<div className="room-loading-shelf"/>}><Timeline items={items} onOpen={itemClick}/></Suspense></div>}
+    {page==='Timeline'&&<div className="library-page"><Suspense fallback={<div className="room-loading-shelf"/>}><Timeline items={items} onOpen={itemClick} focusMinutes={focusMinutes(focusLog)}/></Suspense></div>}
     {page==='Notes'&&<div className="library-page"><Suspense fallback={<div className="room-loading-shelf"/>}><NotesBoard items={items} onOpen={itemClick}/></Suspense></div>}
     {page==='Search'&&<SearchPage items={items} query={query} onOpen={itemClick} renderCard={card} history={history} onQuery={value=>{onSearch(value);rememberSearch(value)}} onClear={()=>{setQuery('');navigate('Search',{q:'',replace:true})}}/>}
     {page==='About'&&<AboutPage onShortcuts={()=>setShortcuts(true)} count={items.length} version={BUILD.version} buildDate={BUILD.date}/>}
     {page!=='Home'&&page!=='My Shelves'&&page!=='The Room'&&page!=='Timeline'&&page!=='Notes'&&page!=='Search'&&page!=='About'&&<div className="library-page"><div className="page-intro"><div className="eyebrow">{t('THE ARCHIVE')} / {t(page).toUpperCase()}</div><h1>{t(introFor(page,kindFilter).title)}</h1><p>{t(introFor(page,kindFilter).sub)}</p></div>
-     {page==='Statistics'?<div className="stats-page"><div className="stats-grid">{[['TOTAL OBJECTS',items.length,'objects kept'],['BOOKS READ',items.filter(i=>i.kind==='Book'&&i.status==='Completed').length,'books completed'],['MANGA VOLUMES',items.filter(i=>i.kind==='Manga').length,'volumes kept'],['MOVIES WATCHED',items.filter(i=>i.kind==='Movie'&&i.status==='Completed').length,'films completed'],['GAMES COMPLETED',items.filter(i=>i.kind==='Game'&&i.status==='Completed').length,'games completed'],['AVG. RATING',(items.filter(i=>i.rating).reduce((a,b)=>a+b.rating,0)/(items.filter(i=>i.rating).length||1)).toFixed(1),'across rated objects'],['NOTES KEPT',noteTotals.notes,'lines saved'],['SERIES',seriesTotals.series,'runs started']].map(([label,value,caption])=><div className="stat-card" key={label as string}><span>{t(label as string)}</span><b>{value}</b><small>{t(caption as string)}</small></div>)}</div>
-      <YearReview items={items} focusMinutes={focusMinutes(focusLog)}/>
-      <div className="activity-card"><div className="section-heading"><div><h2>{t('How you rate things')}</h2><p>{t('Every star you have given, counted.')}</p></div><span className="year-pill">{ratedCount} {t('RATED')}</span></div><div className="bar-list">{ratingRows.map(r=><div className="bar-row" key={r.n}><span>{r.n} &#9733;</span><div><i style={{width:`${Math.round(r.count/maxRating*100)}%`}}/></div><b>{r.count}</b></div>)}</div></div>
-      <div className="genre-card"><h2>{t('Your favourite genres')}</h2>{genreRows.length>0?genreRows.map(([name,count])=><div className="genre-row" key={name}><span>{name}</span><div><i style={{width:`${Math.round(count/maxGenre*100)}%`}}/></div><b>{count}</b></div>):<p className="empty-note">{t('No genres recorded yet — add one when you edit an item.')}</p>}</div>
-      <div className="genre-card"><h2>{t('What you collect')}</h2>{kindRows.map(([name,count])=><div className="genre-row" key={name}><span>{t(name)}</span><div><i style={{width:`${Math.round(count/maxKind*100)}%`}}/></div><b>{count}</b></div>)}</div><div className="genre-card"><h2>{t('Labels you reach for')}</h2>{labelTotals.length>0?<div className="tag-cloud">{labelTotals.slice(0,24).map(([tag,count])=><span key={tag} style={{fontSize:`${10+Math.round(count/maxTag*9)}px`}} title={`${count} ${tp('objects',count)}`}>{tag}</span>)}</div>:<p className="empty-note">{t('No tags yet — add a few when you edit an object, and they will gather here.')}</p>}</div>
-      </div>:page==='Smart lists'?<div className="collection-wrap"><div className="collection-grid">{collections.map(c=><button className={`collection-card ${openCollection===c.id?'on':''}`} key={c.id} onClick={()=>{setOpenCollection(prev=>prev===c.id?null:c.id);window.setTimeout(()=>document.querySelector('.collection-items')?.scrollIntoView({behavior:'smooth',block:'nearest'}),60)}}><div className="collection-collage">{c.items.slice(0,4).map(it=><Cover key={it.id} item={it}/>)}</div><h3>{t(c.title)}</h3><p>{t(c.desc)}</p><span>{c.items.length} {tp('objects', c.items.length).toUpperCase()} <ArrowRight size={14}/></span></button>)}</div>{(()=>{const picked=collections.find(c=>c.id===openCollection);return picked?<div className="collection-items"><div className="section-heading"><div><h2>{t(picked.title)}</h2><p>{t(picked.desc)}</p></div><span className="year-pill">{picked.items.length} {tp('objects', picked.items.length).toUpperCase()}</span></div><div className="collection-list">{picked.items.map(it=><button className="collection-item" key={it.id} onClick={()=>setSelected(it)}><Cover item={it}/><div><b>{it.title}</b><small>{it.creator} · {it.year}</small></div></button>)}</div></div>:null})()}<Suspense fallback={<div className="room-loading-shelf"/>}><SeriesBoard items={items} onOpen={volume=>setSelected(volume)}/></Suspense><Challenges items={items} challenges={challenges} onChange={updateChallenges}/><WishlistPanel wishes={wishlist} onRemove={id=>{const next=wishlist.filter(w=>w.id!==id);setWishlist(next);saveWishlist(next)}} onPick={wish=>{const found=items.find(i=>i.id===wish.id);if(found)itemClick(found);else notify(`${t('A good pick')}: ${wish.title}`)}} onEmpty={()=>notify(t('Nothing on the wishlist yet — open anything and add it.'))}/></div>
-      :page==='Settings'?<Suspense fallback={<div className="settings-card" aria-busy="true"/>}><SettingsPage t={t} theme={theme} setTheme={setTheme} lang={lang} setLang={setLang} scale={scale} setScale={setScale} items={items} shelves={shelves} roomConfig={roomConfig} focusSessions={roomConfig.focus.sessions} backup={backup} exportArchive={exportArchive} exportCsv={exportCsv} exportReadings={exportReadings} exportGoodreads={exportGoodreads} exportLetterboxd={exportLetterboxd} shareList={shareList} importArchive={importArchive} restoreSample={restoreSample} snapshotAt={snapshotAt} snapshots={snapshots} applySnapshot={applySnapshot} restoreSnapshot={restoreSnapshot} replayOnboarding={replayOnboarding} replayTour={replayTour} isbnBatch={isbnBatch} setIsbnBatch={setIsbnBatch} addIsbnStubs={addIsbnStubs} trash={trash} restoreRemoved={restoreRemoved} emptyTrash={emptyTrash} goal={goal} changeGoal={changeGoal} handleImport={handleImport} a11y={a11y} setA11y={setA11y} profiles={profiles} saveProfile={saveProfile} loadProfile={loadProfile} removeProfile={removeProfile} roomLooks={roomLooks} saveRoomLook={saveRoomLook} applyRoomLook={applyRoomLook} removeRoomLook={removeRoomLook} applyArchive={applyArchive} installPrompt={installPrompt} setInstallPrompt={setInstallPrompt} setShowDiagnostics={setShowDiagnostics} askClearLocal={askClearLocal}/></Suspense>
+     {page==='Smart lists'?<div className="collection-wrap"><div className="collection-grid">{collections.map(c=><button className={`collection-card ${openCollection===c.id?'on':''}`} key={c.id} onClick={()=>{setOpenCollection(prev=>prev===c.id?null:c.id);window.setTimeout(()=>document.querySelector('.collection-items')?.scrollIntoView({behavior:'smooth',block:'nearest'}),60)}}><div className="collection-collage">{c.items.slice(0,4).map(it=><Cover key={it.id} item={it}/>)}</div><h3>{t(c.title)}</h3><p>{t(c.desc)}</p><span>{c.items.length} {tp('objects', c.items.length).toUpperCase()} <ArrowRight size={14}/></span></button>)}</div>{(()=>{const picked=collections.find(c=>c.id===openCollection);return picked?<div className="collection-items"><div className="section-heading"><div><h2>{t(picked.title)}</h2><p>{t(picked.desc)}</p></div><span className="year-pill">{picked.items.length} {tp('objects', picked.items.length).toUpperCase()}</span></div><div className="collection-list">{picked.items.map(it=><button className="collection-item" key={it.id} onClick={()=>setSelected(it)}><Cover item={it}/><div><b>{it.title}</b><small>{it.creator} · {it.year}</small></div></button>)}</div></div>:null})()}</div>
+      :page==='Settings'?<Suspense fallback={<div className="settings-card" aria-busy="true"/>}><SettingsPage t={t} theme={theme} setTheme={setTheme} lang={lang} setLang={setLang} scale={scale} setScale={setScale} items={items} shelves={shelves} roomConfig={roomConfig} focusSessions={focusMinutes(focusLog)} backup={backup} exportArchive={exportArchive} exportCsv={exportCsv} exportReadings={exportReadings} exportGoodreads={exportGoodreads} exportLetterboxd={exportLetterboxd} shareList={shareList} importArchive={importArchive} restoreSample={restoreSample} snapshotAt={snapshotAt} snapshots={snapshots} applySnapshot={applySnapshot} restoreSnapshot={restoreSnapshot} replayOnboarding={replayOnboarding} replayTour={replayTour} isbnBatch={isbnBatch} setIsbnBatch={setIsbnBatch} addIsbnStubs={addIsbnStubs} trash={trash} restoreRemoved={restoreRemoved} emptyTrash={emptyTrash} goal={goal} changeGoal={changeGoal} handleImport={handleImport} a11y={a11y} setA11y={setA11y} roomLooks={roomLooks} saveRoomLook={saveRoomLook} applyRoomLook={applyRoomLook} removeRoomLook={removeRoomLook} applyArchive={applyArchive} installPrompt={installPrompt} setInstallPrompt={setInstallPrompt} setShowDiagnostics={setShowDiagnostics} askClearLocal={askClearLocal}/></Suspense>
       :<>
         <div className="library-controls">
           <div className="filter-pills">{SECTIONS.map(k=><button key={k.value} className={(kindFilter===k.value||(k.value!=='All'&&sectionOfKind(kindFilter)===k.value))?'on':''} aria-pressed={kindFilter===k.value} onClick={()=>{setKindFilter(k.value);setShowAll(false);navigate('Library',{kind:k.value,replace:true})}}>{t(k.label)}</button>)}</div>
@@ -1014,20 +965,17 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
           <button className="outline-btn" onClick={bulkRemove}>{t('Remove')}</button>
           <button className="outline-btn" onClick={()=>setPicked(new Set())}>{t('Clear')}</button>
         </div>}
+        {sectionOfKind(kindFilter)==='Books'&&<Suspense fallback={<div className="room-loading-shelf"/>}><SeriesBoard items={items} onOpen={volume=>setSelected(volume)}/></Suspense>}
         {pageItems.length===0&&<div className="empty-state">{starsOnly?<Star size={28}/>:<BookOpen size={28}/>}<h3>{starsOnly?t('Nothing rated five stars yet.'):kindFilter!=='All'?t('Nothing in this category yet.'):t('Nothing here yet.')}</h3><p>{starsOnly?t('Rate something five stars and it will gather here.'):t('Try another category, add something new, or bring back the sample archive.')}</p><div className="empty-state-actions">{starsOnly&&<button className="outline-btn" onClick={()=>setStarsOnly(false)}>{t('Show all items')}</button>}{kindFilter!=='All'&&<button className="outline-btn" onClick={()=>{setKindFilter('All');setStatusFilter('All');navigate('Library',{kind:'All',replace:true})}}>{t('Show all items')}</button>}<button className="add-btn" onClick={openAdd}><Plus size={14}/> {t('Add to archive')}</button><button className="outline-btn" onClick={restoreSample}><RotateCcw size={14}/> {t('Restore sample')}</button></div></div>}
         </>}
     </div>}
    </div>
   </main>
   {openItem&&<div className={`detail-backdrop ${page==='The Room'?'side-card':''} ${detailView.leaving?'leaving':''}`} aria-hidden={detailView.leaving||undefined} onClick={()=>setSelected(null)}><div ref={detailRef} role="dialog" aria-modal={page==='The Room'?undefined:true} aria-label={openItem.title} className={`detail-modal ${page==='The Room'?'room-card':''}`} onClick={e=>e.stopPropagation()}><button className="close-btn" aria-label={t('Close')} onClick={()=>setSelected(null)}><X size={20}/></button><div className="detail-art"><Cover item={openItem} full/><div className="detail-art-shade"/></div><div className="detail-content"><div className="eyebrow">{t(openItem.kind).toUpperCase()} / {yearOf(openItem)}</div><h2>{openItem.title}</h2><p className="detail-creator">{creatorOf(openItem)}</p><Stars value={openItem.rating}/><p className="detail-description">{openItem.detail}</p><div className="detail-tags"><span>{genreOf(openItem)}</span><span>{t(openItem.status)}</span></div><TagEditor tags={openItem.tags} library={items} onChange={next=>patchItem({tags:next})}/><SeriesLinks item={openItem} items={items} onOpen={volume=>setSelectedId(volume.id)}/>{(openItem.progress!==undefined||pagesProgress(openItem.pages))&&<Progress item={openItem} onChange={patch=>{
-   /* the page count in the archive follows the slider too, so the two never drift apart */
-   const counted=pagesProgress(openItem.pages)
-   if(patch.progress!==undefined&&counted&&openItem.pages){
-     const page=pageFromProgress(patch.progress,counted.total)
-     patchItem({...patch,pages:openItem.pages.replace(/\d+/,String(page))})
-   } else patchItem(patch)
- }}/>}<Readings item={openItem} onChange={next=>setItems(prev=>prev.map(entry=>entry.id===next.id?next:entry))} notify={notify}/><NotesPanel notes={openItem.notes} onChange={next=>patchItem({notes:next})} items={items} onOpen={item=>setSelectedId(item.id)}/><DetailFacts item={openItem} shelf={shelfOf(openItem.id)?.name}/>{statusLog(openItem).length>0&&<div className="status-history"><span className="eyebrow">{t('STATUS HISTORY')}</span>{statusLog(openItem).slice(-5).reverse().map((entry,idx)=><div key={`${entry.at}-${idx}`}><b>{t(entry.status)}</b><span>{new Date(entry.at).toLocaleDateString()}</span></div>)}</div>}<div className="quick-actions"><button className="outline-btn" onClick={()=>toggleWishItem(openItem)}>{wishlist.some(w=>w.id===openItem.id)?t('In the wishlist'):t('Add to wishlist')}</button><button className="outline-btn" onClick={()=>bumpProgress(openItem,10)}>{t('+10 pages')}</button><button className="outline-btn" onClick={()=>bumpProgress(openItem,100-(openItem.progress??0))}>{t('Mark finished')}</button></div><div className="detail-actions">{openItem.media?.length?<button className="add-btn media-open-btn" onClick={()=>setViewerId(openItem.id)}><Play size={14}/> {t(viewerActionLabel(viewerModeFor(openItem.media)))}</button>:null}{openItem.media?.length&&viewerModeFor(openItem.media)==='audio'?<button className="outline-btn" onClick={()=>openRoomPlayer(openItem)}><Disc3 size={14}/> {t('Listen in the room')}</button>:null}<button className="outline-btn find-btn" onClick={()=>findOnShelf(openItem)}><Armchair size={14}/> {t('Find on the shelf')}</button><button className="outline-btn" onClick={()=>showOnShelf(openItem)}><Library size={14}/> {shelfOf(openItem.id)?t('Show on My Shelves'):`${t('Add to')} ${shelves[0]?.name??t('a shelf')}`}</button><button className="outline-btn" onClick={()=>startEdit(openItem)}><Pencil size={14}/> {t('Edit details')}</button><button className="danger-btn" onClick={()=>removeItem(openItem.id)}><Trash2 size={14}/> {t('Remove')}</button></div></div></div></div>}
-  {viewerItem&&<Suspense fallback={null}><MediaViewer item={viewerItem} onClose={()=>setViewerId(null)} onListenInRoom={()=>openRoomPlayer(viewerItem)} onProgress={percent=>{setItems(prev=>prev.map(i=>i.id===viewerItem.id?{...i,progress:Math.max(0,Math.min(100,Math.round(percent)))}:i))}}/></Suspense>}
+   if(patch.progress!==undefined)setItems(prev=>prev.map(i=>i.id===openItem.id?applyProgress(i,patch.progress!):i))
+   else patchItem(patch)
+ }}/>}<Readings item={openItem} onChange={next=>setItems(prev=>prev.map(entry=>entry.id===next.id?next:entry))} notify={notify}/><NotesPanel notes={openItem.notes} onChange={next=>patchItem({notes:next})} items={items} onOpen={item=>setSelectedId(item.id)}/><DetailFacts item={openItem} shelf={shelfOf(openItem.id)?.name}/>{statusLog(openItem).length>0&&<div className="status-history"><span className="eyebrow">{t('STATUS HISTORY')}</span>{statusLog(openItem).slice(-5).reverse().map((entry,idx)=><div key={`${entry.at}-${idx}`}><b>{t(entry.status)}</b><span>{new Date(entry.at).toLocaleDateString()}</span></div>)}</div>}<div className="quick-actions"><button className="outline-btn" onClick={()=>toggleWishItem(openItem)}>{wishlist.some(w=>w.id===openItem.id)?t('In the wishlist'):t('Add to wishlist')}</button><button className="outline-btn" onClick={()=>bumpProgress(openItem,10)}>{t('+10 pages')}</button><button className="outline-btn" onClick={()=>bumpProgress(openItem,100-(openItem.progress??0))}>{t('Mark finished')}</button></div><div className="detail-actions">{openItem.media?.length?<button className="add-btn media-open-btn" onClick={()=>setViewerId(openItem.id)}><Play size={14}/> {t((openItem.progress??0)>0&&openItem.status!=='Completed'?viewerContinueLabel(viewerModeFor(openItem.media)):viewerActionLabel(viewerModeFor(openItem.media)))}</button>:null}{openItem.media?.length&&viewerModeFor(openItem.media)==='audio'?<button className="outline-btn" onClick={()=>openRoomPlayer(openItem)}><Disc3 size={14}/> {t('Listen in the room')}</button>:null}<button className="outline-btn find-btn" onClick={()=>findOnShelf(openItem)}><Armchair size={14}/> {t('Find on the shelf')}</button><button className="outline-btn" onClick={()=>showOnShelf(openItem)}><Library size={14}/> {shelfOf(openItem.id)?t('Show on My Shelves'):`${t('Add to')} ${shelves[0]?.name??t('a shelf')}`}</button><button className="outline-btn" onClick={()=>startEdit(openItem)}><Pencil size={14}/> {t('Edit details')}</button><button className="danger-btn" onClick={()=>removeItem(openItem.id)}><Trash2 size={14}/> {t('Remove')}</button></div></div></div></div>}
+  {viewerItem&&<Suspense fallback={null}><MediaViewer item={viewerItem} onClose={()=>setViewerId(null)} onListenInRoom={()=>openRoomPlayer(viewerItem)} onProgress={percent=>{setItems(prev=>prev.map(i=>i.id===viewerItem.id?applyProgress(i,percent):i))}} onFinished={()=>finishItem(viewerItem)} onAddNote={(text,options)=>{setItems(prev=>prev.map(i=>i.id===viewerItem.id?{...i,notes:addNote(i.notes,text,options)}:i));notify(t(options.quote?'Quote saved':'Note saved'))}} onAddJournal={(page,text)=>{setItems(prev=>prev.map(i=>i.id===viewerItem.id?addJournalEntry(i,page,text):i));notify(t('Note saved'))}} onReadingSession={minutes=>{setFocusLog(prev=>{const next=addFocusSession(prev,minutes);saveFocusLog(next);return next});setItems(prev=>prev.map(i=>i.id===viewerItem.id?addReadingMinutes(i,minutes):i))}}/></Suspense>}
   {sheet==='shelf'||sheet==='fill'?<SheetModal sheet={sheet} leaving={modalView.leaving} formRef={formRef} onClose={()=>setModal(null)} shelfEdit={shelfEdit} shelfName={newShelfName} onShelfName={setNewShelfName} shelfDesc={shelfDesc} onShelfDesc={setShelfDesc} onSaveShelf={saveShelf} pickQuery={pickQuery} onPickQuery={setPickQuery} currentShelf={currentShelf} pickMatches={pickMatches} onToggleOnShelf={toggleOnShelf} items={items}/>:sheet?<Suspense fallback={null}><ItemSheet key={`${sheet}-${sheetInitial.id??'new'}`} sheet={sheet} initial={sheetInitial} leaving={modalView.leaving} formRef={formRef} onClose={()=>setModal(null)} items={items} scanSupported={scanSupported} onSave={saveItem} onOpenDupe={item=>{setModal(null);setSelected(item)}} notify={(text,tone)=>notify(text,undefined,tone??'info')}/></Suspense>:null}
   {!online&&<div className="offline-pill" role="status">{t('Offline — covers come from the cache, the archive works as usual')}</div>}
   {showDiagnostics&&<div className="modal-backdrop" onClick={()=>setShowDiagnostics(false)}><div role="dialog" aria-modal="true" aria-label={t('Diagnostics')} className="form-modal diagnostics-modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>{t('Diagnostics')}</h2><button className="close-btn" aria-label={t('Close')} onClick={()=>setShowDiagnostics(false)}><X size={20}/></button></div><pre>{JSON.stringify(diagnosticsPayload(true),null,2)}</pre><button className="outline-btn" onClick={copyDiagnostics}>{t('Copy diagnostics')}</button></div></div>}

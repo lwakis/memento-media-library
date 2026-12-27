@@ -47,16 +47,6 @@ export type BookFormat = 'pocket' | 'standard' | 'tall'
 export type Drink = 'coffee' | 'tea' | 'cocoa'
 /** the four little things you can leave wherever you like */
 export type SmallItem = 'mug' | 'vase' | 'photo' | 'notebook'
-/** a quiet 25/5 rhythm, kept with the room so it travels with the export */
-export type FocusConfig = {
-  work: number
-  rest: number
-  dim: boolean
-  duck: boolean
-  bell: boolean
-  sessions: number
-}
-
 /** the little things that stand in front of the books */
 export const FIGURE_VARIANTS = ['chibi', 'robot', 'cat', 'astro', 'totem', 'plush', 'dino', 'ghost', 'mushroom', 'rocket', 'bird', 'chess'] as const
 export type FigureVariant = (typeof FIGURE_VARIANTS)[number]
@@ -143,8 +133,6 @@ export type RoomConfig = {
   pawPrints: boolean
   /** seconds a paw print stays on the rug */
   pawFade: number
-  /** the focus timer and how it changes the room */
-  focus: FocusConfig
 }
 
 
@@ -185,7 +173,6 @@ export const DEFAULT_ROOM: RoomConfig = {
   itemShifts: { mug: [0, 0], vase: [0, 0], photo: [0, 0], notebook: [0, 0] },
   pawPrints: true,
   pawFade: 24,
-  focus: { work: 25, rest: 5, dim: true, duck: true, bell: true, sessions: 0 },
 }
 
 export type Preset = { id: string; label: string; note: string; config: RoomConfig }
@@ -598,15 +585,6 @@ export function normalizeRoom(raw: unknown): RoomConfig {
   const faceOut = Array.isArray(merged.faceOut) ? merged.faceOut : []
   merged.faceOut = Array.from({ length: 10 }, (_, i) => faceOut[i] === true)
   merged.faceOutCount = Math.round(numberIn(merged.faceOutCount, DEFAULT_ROOM.faceOutCount, 3, 5))
-  const focus = (merged.focus && typeof merged.focus === 'object' ? merged.focus : {}) as Partial<FocusConfig>
-  merged.focus = {
-    work: Math.round(numberIn(focus.work, DEFAULT_ROOM.focus.work, 5, 90)),
-    rest: Math.round(numberIn(focus.rest, DEFAULT_ROOM.focus.rest, 1, 30)),
-    dim: readFlag(focus.dim, DEFAULT_ROOM.focus.dim),
-    duck: readFlag(focus.duck, DEFAULT_ROOM.focus.duck),
-    bell: readFlag(focus.bell, DEFAULT_ROOM.focus.bell),
-    sessions: Math.max(0, Math.round(numberIn(focus.sessions, 0, 0, 100000))),
-  }
   return merged
 }
 

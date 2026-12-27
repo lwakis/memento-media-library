@@ -15,3 +15,7 @@
 .archive-warn{color:#a3552f}
 .isbn-batch{display:grid;gap:8px;margin-bottom:16px}
 .isbn-batch textarea{min-height:70px;resize:vertical;border:1px solid var(--line);border-radius:3px;background:var(--field,#fffaf0);padding:8px;font-size:11px;color:var(--ink)}
+
+.settings-group{padding:4px 0 8px;border-bottom:1px solid var(--line)}
+.settings-group:last-child{border-bottom:0}
+.settings-group-title{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:var(--text-muted);margin:18px 0 10px}

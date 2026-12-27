@@ -3,13 +3,11 @@ import { DEFAULT_ROOM, normalizeRoom } from '../room/config'
 import { readAmbience } from '../lib/ambience'
 import { normalizeItems } from '../lib/dates'
 import { migrate, normalizeShelves } from '../lib/schema'
-import { readProfiles } from '../lib/profiles'
 import { readTrash } from '../lib/trash'
 import { readRoomPresets } from '../lib/roomPresets'
 import { readSnapshots } from '../lib/autoBackup'
 import { readViews } from '../lib/views'
 import { readWishlist } from '../lib/wishlist'
-import { readChallenges } from '../lib/challenges'
 import { csvCell } from '../lib/exportCsv'
 import { mergeLibrary, parseCsv, stripHtml, MAX_CSV_CHARS } from '../lib/importers'
 import { isWeakDevice } from '../lib/comfort'
@@ -61,11 +59,7 @@ describe('review fixes: stored data validation', () => {
     expect(migrate([good], [{ id: 's', name: 'Shelf' } as never]).shelves[0].ids).toEqual([])
   })
 
-  it('repairs profiles, trash, presets, snapshots, views, wishes and challenges', () => {
-    localStorage.setItem('memento-profiles', JSON.stringify([{ id: 'p', name: 'P', items: [null, makeItem()] }]))
-    expect(readProfiles()[0].shelves).toEqual([])
-    expect(readProfiles()[0].items).toHaveLength(1)
-
+  it('repairs trash, presets, snapshots, views and wishes', () => {
     localStorage.setItem('memento-trash', JSON.stringify([{ id: 't', items: [null, makeItem()], shelves: [] }]))
     expect(readTrash()[0].at).toBe('')
     expect(readTrash()[0].items).toHaveLength(1)
@@ -81,8 +75,6 @@ describe('review fixes: stored data validation', () => {
     expect(readViews()).toEqual([])
     localStorage.setItem('memento-wishlist', JSON.stringify([{ id: 'w', title: 'W' }]))
     expect(readWishlist()).toEqual([])
-    localStorage.setItem('memento-challenges', JSON.stringify([{ id: 'c', title: 'C' }]))
-    expect(readChallenges()).toEqual([])
   })
 })
 

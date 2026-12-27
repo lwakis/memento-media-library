@@ -223,13 +223,15 @@ describe('the little message at the bottom', () => {
     try {
       localStorage.setItem('memento-tour', 'done')
       render(<App />)
-      const focus = screen.getByRole('button', { name: /^Focus for \d+ minutes$/ })
+      const photo = screen.getByRole('button', { name: 'Take a photo' })
+      act(() => { fireEvent.click(photo) })
+      const save = screen.getByRole('button', { name: 'Save photo' })
 
-      act(() => { fireEvent.click(focus) })
-      expect(toastText()).toContain('Focusing for')
+      act(() => { fireEvent.click(save) })
+      expect(toastText()).toContain('The room is still waking up')
 
       act(() => { vi.advanceTimersByTime(2000) })
-      act(() => { fireEvent.click(focus) })
+      act(() => { fireEvent.click(save) })
       act(() => { vi.advanceTimersByTime(2000) })
       /* two seconds after the second click: the first timer would have cleared this already */
       expect(document.querySelector('.toast')).toBeTruthy()
