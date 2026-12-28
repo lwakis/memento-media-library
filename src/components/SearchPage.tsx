@@ -3,6 +3,7 @@ import { Quote, Search } from 'lucide-react'
 import type { Item } from '../types'
 import { buildSearchIndex, searchLibrary } from '../lib/search'
 import { Cover } from './shelf'
+import { RichText } from './RichText'
 import { creatorOf } from '../lib/display'
 import { count, t } from '../lib/i18n'
 
@@ -73,17 +74,22 @@ export function SearchPage({ items, query, onOpen, renderCard, onClear, history 
           </div>
           <div className="notes-list">
             {result.notes.map(({ item, note }) => (
-              <button key={`${item.id}-${note.id}`} className="note-row" onClick={() => onOpen(item)}>
+              <article
+                key={`${item.id}-${note.id}`}
+                className={note.quote ? 'note-row is-quote' : 'note-row'}
+                onClick={(event) => { if ((event.target as HTMLElement).closest('button')) return; onOpen(item) }}
+              >
+                <button type="button" className="sr-only" onClick={() => onOpen(item)}>{t('Open')} {item.title}</button>
                 <Quote size={14} />
                 <div>
-                  <p className={note.quote ? 'note-text quote' : 'note-text'}>{note.text}</p>
+                  <p className={note.quote ? 'note-text quote' : 'note-text'}><RichText text={note.text} items={items} onOpen={onOpen} /></p>
                   <span className="note-meta">
                     {item.title} · {creatorOf(item)}
                     {note.at ? ` · ${note.at}` : ''}
                   </span>
                 </div>
-                <Cover item={item} />
-              </button>
+                <Cover item={item} className="note-cover" />
+              </article>
             ))}
           </div>
         </section>

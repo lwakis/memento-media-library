@@ -34,6 +34,7 @@ export function AmbiencePlayer({ onKindChange, duck = 1 }: { onKindChange?: (kin
   const [open, setOpen] = useState(false)
   const [started, setStarted] = useState(false)
   const engineRef = useRef<AmbienceEngine | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const quiet = Number.isFinite(duck) ? Math.max(0, Math.min(1, duck)) : 1
 
   const engine = () => {
@@ -50,6 +51,17 @@ export function AmbiencePlayer({ onKindChange, duck = 1 }: { onKindChange?: (kin
   }, [])
   /* the focus timer lowers the room's sound without changing the saved volume */
   useEffect(() => { engine().setVolume(volume * quiet) }, [volume, quiet])
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
+    const onPointer = (event: PointerEvent) => { if (!rootRef.current?.contains(event.target as Node)) setOpen(false) }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointer)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointer)
+    }
+  }, [open])
 
   const choose = async (next: Ambience) => {
     setKind(next)
@@ -83,7 +95,7 @@ export function AmbiencePlayer({ onKindChange, duck = 1 }: { onKindChange?: (kin
   const pop = usePresence(open || null)
 
   return (
-    <div className="ambience">
+    <div className="ambience" ref={rootRef}>
       <button
         className={`ambience-btn ${kind !== 'off' ? 'on' : ''}`}
         aria-label={open ? t('Close ambient sound') : t('Ambient sound')}

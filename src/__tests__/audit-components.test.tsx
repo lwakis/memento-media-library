@@ -133,7 +133,19 @@ describe('one search screen', () => {
     rerender(<SearchPage items={library} query="dune" onOpen={open} renderCard={(entry) => <b key={entry.id}>{entry.title}</b>} onClear={clear}/>)
     expect(screen.getByRole('heading', { name: /Results for/ })).toBeInTheDocument()
     expect(screen.getByText('a remembered dune line')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /a remembered dune line/ }))
+    fireEvent.click(document.querySelector('.note-row') as HTMLElement)
+    expect(open).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: /Open/ }))
+    expect(open).toHaveBeenCalledTimes(2)
+  })
+
+  it('renders kept lines with their formatting and a small cover', () => {
+    const open = vi.fn()
+    const library = [item({ title: 'Dune', notes: [{ id: 'n', text: 'A **desert** planet, see [[Dune]]', added: '2026-01-01' }] })]
+    render(<SearchPage items={library} query="dune" onOpen={open} renderCard={(entry) => <b key={entry.id}>{entry.title}</b>} onClear={vi.fn()}/>)
+    expect(document.querySelector('.search-notes strong')?.textContent).toBe('desert')
+    expect(document.querySelector('.search-notes .note-cover')).toBeTruthy()
+    fireEvent.click(document.querySelector('.search-notes .rich-ref') as HTMLElement)
     expect(open).toHaveBeenCalled()
   })
 

@@ -162,4 +162,17 @@ describe('the ambience player', () => {
     await user.click(screen.getByRole('button', { name: 'Close ambient sound' }))
     await waitFor(() => expect(document.querySelector('.ambience-pop')).not.toBeInTheDocument())
   })
+
+  it('closes on Escape and on a click outside', async () => {
+    const user = userEvent.setup()
+    render(<AmbiencePlayer />)
+    await user.click(screen.getByRole('button', { name: 'Ambient sound' }))
+    expect(document.querySelector('.ambience-pop')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(document.querySelector('.ambience-pop')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Ambient sound' }))
+    expect(document.querySelector('.ambience-pop')).toBeInTheDocument()
+    fireEvent.pointerDown(document.body)
+    await waitFor(() => expect(document.querySelector('.ambience-pop')).not.toBeInTheDocument())
+  })
 })

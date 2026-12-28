@@ -2203,3 +2203,138 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 @media print{.media-viewer-backdrop{display:none!important}}
 
+
+
+/* ============================================================
+   Mobile audit: touch targets, compact toolbars, safe areas
+   ============================================================ */
+.form-fields input.sr-only{width:1px;height:1px;padding:0;margin:-1px;border:0}
+
+@media (max-width:760px){
+  :root{--mobile-nav:calc(60px + env(safe-area-inset-bottom))}
+
+  /* topbar: comfortable touch targets */
+  .searchbox{height:40px}
+  .searchbox input{height:100%}
+  .ambience-btn{width:44px;height:44px}
+  .topbar .add-btn{width:44px;height:44px}
+  .icon-btn{width:44px;height:44px}
+  .close-btn{min-width:44px;min-height:44px}
+  .view-toggle{width:44px;height:44px}
+  .room-tool{width:44px;height:44px}
+  .room-customize{width:44px;height:44px}
+  .card-quick-btn{min-width:40px;height:44px}
+
+  /* text inputs and date fields: no tiny tap targets */
+  .form-fields input,.form-fields select,
+  .media-source-url input,.media-search-row input,.media-page-jump input,
+  .media-note-at,.media-track-filter,
+  .view-presets input,.tag-input input,.reading-dates input,
+  .journal-form input,.page-progress input,.goal-edit input,
+  .goal-fields input[type=number],.custom-row input,.bulk-tag,
+  .note-composer-row input{min-height:40px}
+  .sort-select,.stars-toggle{height:44px}
+  .view-presets select{height:44px}
+
+  /* home: recommendation cards fill the row */
+  .recommend-card{width:100%}
+
+  /* library: compact toolbar, scrollable strips */
+  .library-controls{margin-bottom:14px}
+  .library-tools{width:100%;gap:8px}
+  .library-tools>.stars-toggle,
+  .library-tools>.sort-select,
+  .library-tools>.select-toggle,
+  .library-tools>.filters-toggle{flex:1 1 calc(50% - 4px);justify-content:center}
+  .view-presets{flex:1 1 100%;width:100%;flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+  .view-presets::-webkit-scrollbar{display:none}
+  .view-presets>*{flex:0 0 auto}
+  .view-presets input{flex:1 1 90px;min-width:90px;width:auto}
+  .filter-pills{scrollbar-width:none}
+  .filter-pills::-webkit-scrollbar{display:none}
+
+  /* settings: tighter cards */
+  .settings-card{padding:16px}
+  .settings-card h2{font-size:19px;margin-bottom:14px}
+  .settings-card p{margin:-8px 0 16px}
+  .theme-row{gap:10px;margin:14px 0 20px}
+  .theme-choice{margin:0}
+
+  /* room: keep controls above the fixed bottom bar */
+  .room-bottom{bottom:calc(var(--mobile-nav) + 14px)}
+  .photo-tray{bottom:calc(var(--mobile-nav) + 16px)}
+  .room-player{bottom:calc(var(--mobile-nav) + 36px)}
+  .sit-pill,.wake-pill{bottom:calc(var(--mobile-nav) + 36px)}
+  .room-tour{bottom:calc(var(--mobile-nav) + 38px)}
+
+  /* modals: close stays reachable while scrolling */
+  .detail-modal .close-btn{
+    position:sticky;
+    top:10px;
+    right:auto;
+    grid-column:1/-1;
+    grid-row:1;
+    justify-self:end;
+    align-self:start;
+    margin:10px 10px -54px 0;
+    z-index:6;
+  }
+  .form-modal{padding-top:0}
+  .form-modal .modal-head{
+    position:sticky;
+    top:0;
+    z-index:6;
+    margin:0 -18px 18px;
+    padding:16px 18px 10px;
+    background:var(--paper);
+    border-bottom:1px solid var(--line);
+    border-radius:4px 4px 0 0;
+  }
+  .form-modal .modal-head h2{font-size:22px}
+  .form-modal .modal-head .close-btn{min-width:44px;min-height:44px}
+
+  /* tags and note actions: tappable without oversized chips */
+  .tag-chip{min-height:44px;padding:0 0 0 10px}
+  .tag-chip button{width:32px;height:32px;min-width:32px;min-height:32px}
+  .tag-input button{min-width:44px;min-height:44px}
+  .note-meta button,.reading-title button,.note-cancel{min-width:44px;min-height:44px}
+
+  /* about links */
+  .about-links a,.about-grid a.outline-btn{min-height:44px}
+}
+
+
+/* Quick actions sit under the card copy instead of covering it. */
+.card-quick{position:static;right:auto;bottom:auto;display:flex;justify-content:flex-end;gap:4px;margin-top:6px;z-index:5}
+
+/* Mobile audit refinements: remaining small controls */
+.form-fields input.sr-only{min-height:1px}
+@media (max-width:760px){
+  .searchbox{height:42px}
+  .searchbox input{height:40px}
+  .filter-pills button{min-width:40px}
+  .tag-chip button{width:40px;height:40px;min-width:40px;min-height:40px}
+  .tag-suggestions button{min-width:40px}
+  .tour-skip{min-width:40px}
+  .detail-progress input[type=range]{min-height:40px}
+  .a11y-row input{width:20px;height:20px;flex:0 0 auto;margin-top:2px}
+}
+@media (max-width:760px){
+  .view-presets input{flex:0 0 120px;width:120px;min-width:0}
+}
+@media (max-width:760px){
+  .library-tools>.sort-select{min-width:0}
+  .sort-select select{flex:1 1 auto;min-width:0;max-width:100%;text-overflow:ellipsis}
+}
+@media (max-width:360px){
+  .page-intro{padding:24px 0 16px}
+  .view-presets,.filter-pills{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent 100%);mask-image:linear-gradient(90deg,#000 88%,transparent 100%)}
+}
+@media (max-width:760px){
+  .ambience-pop{top:64px}
+  .room-page.has-player .room-bottom{opacity:0;pointer-events:none}
+}
+@media (max-width:760px){
+  .media-viewer-tools .media-tool{flex:0 0 auto;white-space:nowrap}
+  .media-viewer-tools{-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent 100%);mask-image:linear-gradient(90deg,#000 92%,transparent 100%)}
+}
