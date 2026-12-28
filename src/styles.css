@@ -543,14 +543,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .modal-head h2{font-family:'Playfair Display',serif;font-size:26px;font-weight:400;margin:9px 0 0;color:var(--ink-strong)}
 .modal-head .close-btn{position:static}
 .form-fields{display:grid;gap:14px}
-.form-fields label{display:grid;gap:7px;color:var(--text-soft);font-size:9px;letter-spacing:.4px;font-weight:600}
+.form-fields>*{min-width:0}
+.form-fields label{display:grid;gap:7px;color:var(--text-soft);font-size:9px;letter-spacing:.4px;font-weight:600;min-width:0}
 .form-fields input,.form-fields select,.form-fields textarea{
-  width:100%;background:var(--field);border:1px solid var(--line-strong);color:var(--ink);
+  width:100%;min-width:0;background:var(--field);border:1px solid var(--line-strong);color:var(--ink);
   padding:10px 11px;font-size:11px;outline:0;border-radius:3px;
 }
 .form-fields textarea{min-height:70px;resize:vertical}
 .form-fields input:focus,.form-fields select:focus,.form-fields textarea:focus{border-color:var(--brass-mid);box-shadow:0 0 0 3px rgba(183,139,79,.12)}
-.field-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .detail-lookup{display:grid;gap:7px;margin-top:-2px}
 .lookup-note{
   display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:0;
@@ -2337,4 +2338,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media (max-width:760px){
   .media-viewer-tools .media-tool{flex:0 0 auto;white-space:nowrap}
   .media-viewer-tools{-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent 100%);mask-image:linear-gradient(90deg,#000 92%,transparent 100%)}
+  .detail-backdrop,.modal-backdrop{padding:8px 8px calc(var(--mobile-nav) + 8px)}
+  .media-viewer-backdrop,.mobile-more-backdrop{padding:0}
+  .detail-modal,.form-modal{width:100%;max-width:100%;max-height:calc(100dvh - var(--mobile-nav) - 16px)}
+  .about-foot a{display:inline-block;padding:13px 0;margin:-13px 0}
+  .media-theme-swatch{min-height:44px}
+  .media-setting input[type=range],.media-reader-nav input[type=range],.media-player-controls input[type=range],.room-player input[type=range]{min-height:40px}
+  .media-check,.a11y-row{min-height:44px}
+  .media-check input[type=checkbox]{width:20px;height:20px;flex:0 0 auto}
+  .media-page-jump button{min-height:44px}
+  .room-looks input,.encrypted-backup input,.calibre-import input{min-height:40px}
+  .room-player-btn,.room-player-close{min-width:36px}
 }
