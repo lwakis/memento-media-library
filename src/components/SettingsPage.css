@@ -20,7 +20,7 @@
 .settings-group:last-child{border-bottom:0}
 .settings-group-title{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:var(--text-muted);margin:18px 0 10px}
 
-@media (max-width:760px){
+@media (max-width:960px){
   .theme-row{gap:10px;margin:14px 0 20px}
   .theme-choice{margin:0}
 }

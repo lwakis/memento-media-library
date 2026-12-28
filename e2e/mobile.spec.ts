@@ -146,3 +146,19 @@ test('detail and add sheets fit a 320px phone above the bottom bar', async ({ pa
   expect(form!.y + form!.height).toBeLessThanOrEqual(nav!.y)
   expect(await page.locator('.form-modal').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
 })
+
+test('card quick actions respond without opening the card', async ({ page }) => {
+  await open(page, '#/library')
+  await page.getByRole('button', { name: /Add ten pages to Dune/ }).click()
+  await expect(page.locator('.toast')).toContainText('10 pages added to Dune')
+  await expect(page.locator('.detail-modal')).toHaveCount(0)
+})
+
+test('landscape phones keep the mobile navigation and fit the width', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await open(page, '#/home')
+  await expect(page.locator('.mobile-nav')).toBeVisible()
+  const width = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, view: window.innerWidth }))
+  expect(width.view).toBe(844)
+  expect(width.doc).toBeLessThanOrEqual(width.view)
+})

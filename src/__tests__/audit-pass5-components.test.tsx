@@ -134,6 +134,10 @@ describe('settings extras (diagnostics, install, snapshots, tour)', () => {
     expect(toast()).toContain('Diagnostics copied')
     await user.click(screen.getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Diagnostics' })).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Diagnostics' }))
+    await screen.findByRole('dialog', { name: 'Diagnostics' })
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Diagnostics' })).not.toBeInTheDocument())
   })
 
   it('offers the install button only when the browser announces it', async () => {

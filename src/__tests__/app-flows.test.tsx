@@ -144,15 +144,15 @@ describe('views and the palette', () => {
     await user.click(screen.getByRole('button', { name: 'Command palette' }))
     const dialog = await screen.findByRole('dialog', { name: 'Command palette' })
 
-    await user.click(within(dialog).getByRole('button', { name: /Switch to the dark room/ }))
+    await user.click(within(dialog).getByRole('option', { name: /Switch to the dark room/ }))
     expect(document.documentElement.dataset.theme).toBe('dark')
 
     await user.click(screen.getByRole('button', { name: 'Command palette' }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Command palette' })).getByRole('button', { name: /Keyboard shortcuts/ }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Command palette' })).getByRole('option', { name: /Keyboard shortcuts/ }))
     expect(await screen.findByRole('dialog', { name: /Keyboard/ })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Command palette' }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Command palette' })).getByRole('button', { name: /Print/ }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Command palette' })).getByRole('option', { name: /Print/ }))
     expect(print).toHaveBeenCalled()
     vi.unstubAllGlobals()
   })

@@ -50,7 +50,7 @@ describe('new features in the running app', () => {
     const input = await screen.findByLabelText('Find a command')
     await user.type(input, 'settings')
     const list = screen.getByRole('listbox', { name: 'Commands' })
-    fireEvent.click(within(list).getByRole('button', { name: /Settings/ }))
+    fireEvent.click(within(list).getByRole('option', { name: /Settings/ }))
     await waitFor(() => expect(screen.getByText('Make it yours.')).toBeTruthy())
   })
 

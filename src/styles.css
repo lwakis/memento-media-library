@@ -182,7 +182,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .section-heading p{font-size:10px;color:#927e69;margin:0}
 .section-heading .eyebrow{margin-bottom:9px}
 .text-link{
-  display:inline-flex;align-items:center;gap:7px;background:none;border:0;color:#9a713f;
+  display:inline-flex;align-items:center;gap:7px;background:none;border:0;color:#8a5f32;
   font-size:10px;font-weight:600;padding:5px 0;border-bottom:1px solid transparent;transition:.2s;
 }
 .text-link:hover{color:#6f4e28;border-color:#b99160}
@@ -266,8 +266,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 .spine-author{
   font-size:7px;letter-spacing:.6px;text-transform:uppercase;writing-mode:vertical-rl;
-  transform:rotate(180deg);opacity:.72;max-height:44px;overflow:hidden;
-  text-shadow:0 1px 2px rgba(0,0,0,.6);
+  transform:rotate(180deg);opacity:.72;max-height:44px;max-width:100%;overflow:hidden;
+  white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.6);
 }
 .spine-star{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#f0cd8d;font-size:9px;text-shadow:0 0 6px rgba(255,208,130,.5)}
 
@@ -522,7 +522,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .detail-tags span{font-size:8px;color:var(--brass-deep);border:1px solid var(--line-strong);padding:5px 8px;border-radius:3px;background:var(--surface-solid)}
 .detail-progress{margin-top:27px}
 .detail-progress>div:first-child{display:flex;justify-content:space-between;font-size:10px;margin-bottom:9px}
-.detail-progress>div:first-child span{color:#a87a43;font-weight:600}
+.detail-progress>div:first-child span{color:#8a5f32;font-weight:600}
 .detail-progress input{width:100%;margin-top:10px;accent-color:#a87a43}
 .detail-facts{display:flex;flex-wrap:wrap;gap:18px 26px;border-top:1px solid var(--line);padding-top:18px;margin-top:24px}
 .detail-facts div{display:grid;gap:6px}
@@ -706,7 +706,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .room-player-empty{justify-content:space-between;font-size:11px;color:var(--text-soft)}
 [data-theme='dark'] .room-player{background:rgba(28,21,16,.94);border-color:var(--line-strong)}
 [data-theme='dark'] .room-player-title{color:var(--ink-strong)}
-@media(max-width:760px){.room-player{left:14px;right:14px;bottom:96px;width:auto;padding:10px 12px;gap:10px}.room-player-disc{width:56px;height:56px}.room-player-controls input[type=range]{display:none}}
+@media(max-width:960px){.room-player{left:14px;right:14px;bottom:96px;width:auto;padding:10px 12px;gap:10px}.room-player-disc{width:56px;height:56px}.room-player-controls input[type=range]{display:none}}
 
 .panel-head .close-btn{position:static;width:28px;height:28px;flex:0 0 auto}
 
@@ -755,7 +755,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .wood-plank,.shelf-shadow{margin-inline:-20px}
   .reserved-text{display:none}
 }
-@media(max-width:760px){
+@media(max-width:960px){
   .sidebar{width:64px;padding:18px 8px}
   .sidebar .brand{padding:0 5px 28px}
   .sidebar .brand>div:not(.brand-mark),.sidebar .nav-caption,.sidebar .nav-item span,
@@ -820,7 +820,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   
   .room-bottom{left:24px;right:24px;bottom:20px}
 }
-@media(max-width:760px){
+@media(max-width:960px){
   .page-scroll.room-scroll{height:calc(100vh - 62px)}
   .room-hud{padding:16px}
   .room-heading h1{font-size:27px;margin:8px 0 6px}
@@ -837,7 +837,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .room-fallback{height:100%;display:grid;place-items:center;padding:40px;background:radial-gradient(ellipse at 50% 30%,#f7eee0,#e6d7c3);text-align:center}
 .room-fallback h2{font-family:'Playfair Display',serif;font-size:28px;font-weight:400;margin:10px 0 8px;color:var(--ink-strong)}
 .room-fallback p{font-size:12px;color:var(--text-soft);margin:0}
-@media(max-width:760px){
+@media(max-width:960px){
   .room-heading{max-width:calc(100% - 92px)}
   .room-heading .eyebrow{font-size:7px;letter-spacing:1.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
   .room-heading h1{font-size:25px}
@@ -1167,7 +1167,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @supports (height:100dvh){
   .page-scroll.room-scroll{height:calc(100dvh - 76px)}
 }
-@media (max-width:760px){
+@media (max-width:960px){
   .topbar{gap:10px}
   .breadcrumbs{display:none}
   .top-actions{flex:1;min-width:0;gap:8px}
@@ -1240,7 +1240,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 [data-theme='dark'] .ambience-option.on{background:rgba(201,163,101,.16);border-color:var(--brass);color:#e8cfa4}
 [data-theme='dark'] .ambience-option.on small{color:#b79a6c}
 
-@media (max-width:760px){
+@media (max-width:960px){
   .top-actions .icon-btn[aria-label="About this archive"]{display:none}
   .ambience-btn{width:32px;height:32px}
   .ambience-pop{position:fixed;right:12px;top:56px;width:min(280px,calc(100vw - 24px))}
@@ -1278,8 +1278,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .room-chips::-webkit-scrollbar{display:none}
 .room-chips button{
   display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;height:36px;padding:0 13px;
-  font-size:11px;letter-spacing:.2px;border-radius:3px;
+  font-size:11px;letter-spacing:.2px;border-radius:3px;max-width:min(240px,80vw);
 }
+.room-chips button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .room-chips button b{
   font-size:9.5px;font-weight:600;letter-spacing:.4px;opacity:.5;line-height:1;
   padding-left:8px;border-left:1px solid currentColor;
@@ -1380,7 +1381,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* a tighter footer buys the body another 30px of height */
 .panel-shell{top:78px;max-height:calc(100% - 138px)}
 
-@media (max-width: 760px){
+@media (max-width: 960px){
   .room-tour{left:12px;right:12px;width:auto;bottom:98px;padding:14px}
   .tour-text p{max-width:none}
   .tour-text b{font-size:15px}
@@ -1421,7 +1422,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 [data-theme='dark'] .comfort-toggle.on i{background:#c9a06a;border-color:#c9a06a}
 
-@media (max-width:760px){
+@media (max-width:960px){
   .sit-pill{bottom:96px;max-width:calc(100vw - 28px)}
   .sit-pill span{display:none}
 }
@@ -1457,7 +1458,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 [data-theme='dark'] .wake-pill{background:rgba(28,21,16,.86);color:#b39b80}
 [data-theme='dark'] .wake-pill b{color:#f0e0c6}
 
-@media (max-width:760px){
+@media (max-width:960px){
   .room-meta{top:14px;right:14px;gap:6px}
   .room-hour{height:32px;padding:0 8px;font-size:9px}
   .wake-pill{bottom:96px;max-width:calc(100vw - 28px)}
@@ -1654,7 +1655,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .app-fallback p{font-size:12px;line-height:1.6;margin:0 0 18px;color:#6d5c4b}
 
 .mobile-nav{display:none}
-@media(max-width:760px){
+@media(max-width:960px){
   .sidebar{display:none}
   .main-area,.sidebar.collapsed~.main-area{margin-left:0}
   .breadcrumbs{display:none}
@@ -1673,7 +1674,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .filter-pills button{flex:0 0 auto}
   .bulk-bar{bottom:76px}
   .mobile-nav{position:fixed;left:0;right:0;bottom:0;z-index:120;display:flex;justify-content:space-around;align-items:stretch;height:60px;background:var(--surface-solid);border-top:1px solid var(--line-strong);backdrop-filter:blur(12px);padding-bottom:env(safe-area-inset-bottom)}
-  .mobile-tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;color:#8a7761;font-size:9px;letter-spacing:.2px}
+  .mobile-tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;color:#7a6a58;font-size:9px;letter-spacing:.2px}
   .mobile-tab.on{color:var(--wood-deep)}
   .mobile-tab span{font-size:9px}
   .mobile-more-backdrop{position:fixed;inset:0;z-index:130;background:rgba(30,20,12,.42);display:flex;align-items:flex-end}
@@ -1701,7 +1702,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .archive-import select{border:0;background:transparent;font-size:11px;margin-left:4px;color:inherit;outline:0}
 .archive-note{font-size:11px;color:var(--text-soft);margin:-10px 0 18px}
 .stat-card small{font-size:9px;color:var(--text-soft)}
-@media(max-width:760px){.filter-selects{gap:6px}.filter-selects select{max-width:120px}}
+@media(max-width:960px){.filter-selects{gap:6px}.filter-selects select{max-width:120px}}
 
 /* the audit's last word: no reading matter below 11 px */
 .kind-tag,.card-rating,.eyebrow,.status-filters button,.tag-filters button,.tag-filters span,.sort-select select,.stars-toggle,.library-count,.library-count .text-link,.filter-selects label,.filter-selects select,.breadcrumbs{font-size:11px}
@@ -1754,7 +1755,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .trash-list>div{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:4px;padding:8px 12px;font-size:11px}
 .trash-list span{display:grid;gap:2px}
 .trash-list small{color:var(--text-soft)}
-@media(max-width:760px){
+@media(max-width:960px){
   .view-presets{width:100%}.view-presets input{flex:1}
   .journal-form{grid-template-columns:64px 1fr}.journal-form button{grid-column:1/-1}
   .about-grid{grid-template-columns:1fr}
@@ -1776,7 +1777,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .onboarding-card p{font-size:12px;line-height:1.6;color:var(--text-soft);margin:0}
 .onboarding-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
 [data-theme='dark'] .onboarding-card{background:#2b2119}
-@media(max-width:760px){.onboarding-card{padding:20px}}
+@media(max-width:960px){.onboarding-card{padding:20px}}
 .onboarding-hints{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
 
 /* ============================================================
@@ -1785,7 +1786,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 :root{
   /* Canonical breakpoints. CSS cannot interpolate custom properties inside @media,
      so these are documentation values — keep every media query aligned to them. */
-  --bp-sm:420px; --bp-md:640px; --bp-lg:760px; --bp-xl:1100px;
+  --bp-sm:420px; --bp-md:640px; --bp-lg:960px; --bp-xl:1100px;
 }
 .offline-pill{
   position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;
@@ -1812,7 +1813,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   button,a[role="button"],select,input[type="button"]{min-height:44px}
   .text-link{min-height:44px;display:inline-flex;align-items:center}
 }
-@media (max-width:760px){
+@media (max-width:960px){
   .offline-pill{bottom:76px}
 }
 
@@ -1961,7 +1962,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .room-list-body li button:hover{background:rgba(120,90,60,.07)}
 .room-list-body li button:focus-visible{outline:2px solid var(--brass-deep);outline-offset:1px;background:rgba(120,90,60,.09)}
 .room-list-body li small{color:var(--text-soft);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
-@media (max-width:760px){
+@media (max-width:960px){
   .room-list-panel{padding:16px 14px 22px}
   .room-list-head{align-items:flex-start;flex-direction:column;gap:8px}
   .room-list-body{grid-template-columns:1fr}
@@ -2019,7 +2020,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .media-epub img{display:block;max-width:100%;height:auto;margin:1em auto;border-radius:2px}
 .media-epub a{color:var(--brass-deep)}
 .media-text{width:100%;max-width:720px;margin:0 auto;white-space:pre-wrap;overflow-wrap:anywhere;font-family:Georgia,'Times New Roman',serif;line-height:1.75}
-.media-reader-nav{width:100%;max-width:760px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--text-soft)}
+.media-reader-nav{width:100%;max-width:960px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--text-soft)}
 .media-reader-nav .outline-btn{min-height:38px}
 .media-comic{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:auto}
 .media-comic img{display:block;max-width:100%;max-height:calc(100vh - 190px);width:auto;height:auto;object-fit:contain;border-radius:2px;box-shadow:0 10px 30px rgba(40,25,12,.18);user-select:none}
@@ -2045,7 +2046,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media (pointer:coarse){
   .media-tool,.media-viewer-close,.media-reader-nav .outline-btn{min-width:44px;min-height:44px}
 }
-@media (max-width:760px){
+@media (max-width:960px){
   .media-source-url{grid-template-columns:1fr}
   .media-source-url select{max-width:none}
   .media-viewer-bar{padding:calc(8px + env(safe-area-inset-top)) 10px 8px;gap:8px;flex-wrap:wrap;row-gap:6px}
@@ -2186,7 +2187,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media (pointer:coarse){
   .media-segmented button,.media-result-list button,.media-toc-list button,.media-bookmark-jump,.media-page-grid button,.media-player-controls .media-tool,.media-comic-tools .media-tool{min-height:44px}
 }
-@media (max-width:760px){
+@media (max-width:960px){
   .media-viewer-body.media-epub,.media-viewer-body.media-text,.media-viewer-body.media-comic,.media-viewer-body.media-image{padding:0}
   .media-reader-scroll{padding:14px 12px 10px}
   .media-reader-nav{padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
@@ -2211,7 +2212,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
    ============================================================ */
 .form-fields input.sr-only{width:1px;height:1px;padding:0;margin:-1px;border:0}
 
-@media (max-width:760px){
+@media (max-width:960px){
   :root{--mobile-nav:calc(60px + env(safe-area-inset-bottom))}
 
   /* topbar: comfortable touch targets */
@@ -2219,7 +2220,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .searchbox input{height:100%}
   .ambience-btn{width:44px;height:44px}
   .topbar .add-btn{width:44px;height:44px}
-  .icon-btn{width:44px;height:44px}
+  .icon-btn{width:44px;height:44px;flex:0 0 auto}
   .close-btn{min-width:44px;min-height:44px}
   .view-toggle{width:44px;height:44px}
   .room-tool{width:44px;height:44px}
@@ -2306,11 +2307,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 
 /* Quick actions sit under the card copy instead of covering it. */
-.card-quick{position:static;right:auto;bottom:auto;display:flex;justify-content:flex-end;gap:4px;margin-top:6px;z-index:5}
+.card-quick{position:relative;right:auto;bottom:auto;display:flex;justify-content:flex-end;gap:4px;margin-top:6px;z-index:5}
 
 /* Mobile audit refinements: remaining small controls */
 .form-fields input.sr-only{min-height:1px}
-@media (max-width:760px){
+@media (max-width:960px){
   .searchbox{height:42px}
   .searchbox input{height:40px}
   .filter-pills button{min-width:40px}
@@ -2320,10 +2321,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .detail-progress input[type=range]{min-height:40px}
   .a11y-row input{width:20px;height:20px;flex:0 0 auto;margin-top:2px}
 }
-@media (max-width:760px){
+@media (max-width:960px){
   .view-presets input{flex:0 0 120px;width:120px;min-width:0}
 }
-@media (max-width:760px){
+@media (max-width:960px){
   .library-tools>.sort-select{min-width:0}
   .sort-select select{flex:1 1 auto;min-width:0;max-width:100%;text-overflow:ellipsis}
 }
@@ -2331,11 +2332,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .page-intro{padding:24px 0 16px}
   .view-presets,.filter-pills{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent 100%);mask-image:linear-gradient(90deg,#000 88%,transparent 100%)}
 }
-@media (max-width:760px){
+@media (max-width:960px){
   .ambience-pop{top:64px}
   .room-page.has-player .room-bottom{opacity:0;pointer-events:none}
 }
-@media (max-width:760px){
+@media (max-width:960px){
   .media-viewer-tools .media-tool{flex:0 0 auto;white-space:nowrap}
   .media-viewer-tools{-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent 100%);mask-image:linear-gradient(90deg,#000 92%,transparent 100%)}
   .detail-backdrop,.modal-backdrop{padding:8px 8px calc(var(--mobile-nav) + 8px)}
@@ -2348,5 +2349,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .media-check input[type=checkbox]{width:20px;height:20px;flex:0 0 auto}
   .media-page-jump button{min-height:44px}
   .room-looks input,.encrypted-backup input,.calibre-import input{min-height:40px}
+  .goal-fields fieldset label{min-height:44px}
+  .goal-fields input[type=checkbox]{width:20px;height:20px}
+  .ambience-pop input[type=range]{min-height:40px}
   .room-player-btn,.room-player-close{min-width:36px}
+}
+@media (max-height:500px) and (max-width:960px){
+  .media-comic img,.media-comic.fit-page img,.media-comic.spread.fit-page img,.media-comic.vertical.fit-page img{max-height:calc(100vh - 190px)}
 }

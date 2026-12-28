@@ -56,8 +56,8 @@ export function CommandPalette({ open, commands, onClose }: { open: boolean; com
         />
         <ul ref={listRef} className="work-list command-list" role="listbox" aria-label={t('Commands')}>
           {shown.map((command, index) => (
-            <li key={command.id} role="option" aria-selected={index === active}>
-              <button type="button" className={`command-row ${index === active ? 'on' : ''}`} onClick={() => run(command)}>
+            <li key={command.id} role="presentation">
+              <button type="button" role="option" aria-selected={index === active} className={`command-row ${index === active ? 'on' : ''}`} onClick={() => run(command)}>
                 <span><b>{t(command.label)}</b><small>{t(command.hint)}</small></span>
                 <em>{t(command.group)}</em>
               </button>

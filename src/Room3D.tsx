@@ -379,7 +379,7 @@ function Room3D({
     const x = config.cabinets === 2 ? (caseIndex === 0 ? -offset : offset) : 0
     return { x, y: dims.shelfY[shelf] + dims.clears[shelf] * 0.52, zoom }
   }, [config, items, shelves, focusShelf, focusItem])
-  const compact = typeof window !== 'undefined' && window.innerWidth < 760
+  const compact = typeof window !== 'undefined' && window.innerWidth < 960
   const webgl = useMemo(() => hasWebGL(), [])
   const calm = calmFor(config.calm)
   /* the system asked for less motion: the room stands still, without grain or depth of field */

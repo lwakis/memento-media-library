@@ -23,9 +23,11 @@ type Options = {
   palette: boolean
   confirm: boolean
   shortcuts: boolean
+  diagnostics: boolean
   searchRef: RefObject<HTMLInputElement | null>
   setPalette: Dispatch<SetStateAction<boolean>>
   setShortcuts: Dispatch<SetStateAction<boolean>>
+  setDiagnostics: Dispatch<SetStateAction<boolean>>
   setPhoto: Dispatch<SetStateAction<boolean>>
   setZen: Dispatch<SetStateAction<boolean>>
   setWindowPeek: Dispatch<SetStateAction<boolean>>
@@ -48,8 +50,8 @@ type Options = {
 export function useHotkeys(options: Options) {
   const {
     page, query, modal, selectedId, customizing, sitting, zen, windowPeek, photo, tour,
-    palette, confirm, shortcuts, searchRef,
-    setPalette, setShortcuts, setPhoto, setZen, setWindowPeek, setModal, setSelected,
+    palette, confirm, shortcuts, diagnostics, searchRef,
+    setPalette, setShortcuts, setDiagnostics, setPhoto, setZen, setWindowPeek, setModal, setSelected,
     setSitting, setCustomizing, finishTour, setQuery, setConfirm, navigate, undoMove, undoRoom, notify,
   } = options
   /* the labels are read at the moment the key is pressed, so a language switch
@@ -76,6 +78,7 @@ export function useHotkeys(options: Options) {
       if (palette) { setPalette(false); return }
       if (confirm) { setConfirm(null); return }
       if (shortcuts) { setShortcuts(false); return }
+      if (diagnostics) { setDiagnostics(false); return }
       if (photo) { setPhoto(false); return }
       if (zen) { setZen(false); return }
       if (windowPeek) { setWindowPeek(false); return }
@@ -89,7 +92,7 @@ export function useHotkeys(options: Options) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [modal, selectedId, customizing, query, photo, tour, page, sitting, zen, windowPeek, confirm, shortcuts, palette,
-    searchRef, setPalette, setShortcuts, setPhoto, setZen, setWindowPeek, setModal, setSelected, setSitting, setCustomizing,
+  }, [modal, selectedId, customizing, query, photo, tour, page, sitting, zen, windowPeek, confirm, shortcuts, palette, diagnostics,
+    searchRef, setPalette, setShortcuts, setDiagnostics, setPhoto, setZen, setWindowPeek, setModal, setSelected, setSitting, setCustomizing,
     finishTour, setQuery, setConfirm, navigate, undoMove, undoRoom, notify])
 }

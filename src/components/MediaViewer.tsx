@@ -520,7 +520,7 @@ function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll,
   }
   return (
     <div className="media-reader">
-      <div className="media-reader-scroll" ref={scrollRef} onScroll={handleScroll} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <div className="media-reader-scroll" ref={scrollRef} tabIndex={0} onScroll={handleScroll} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         <article
           ref={articleRef}
           className="media-epub"
@@ -596,7 +596,7 @@ function TextReader({ text, markdown, scroll, scrollNonce, onScroll, highlight }
   }
   return (
     <div className="media-reader">
-      <div className="media-reader-scroll" ref={scrollRef} onScroll={handleScroll}>
+      <div className="media-reader-scroll" ref={scrollRef} tabIndex={0} onScroll={handleScroll}>
         <article ref={articleRef} className={`media-text ${markdown ? 'media-markdown' : ''}`.trim()} dangerouslySetInnerHTML={{ __html: html }} />
       </div>
       <div className="media-reader-nav">

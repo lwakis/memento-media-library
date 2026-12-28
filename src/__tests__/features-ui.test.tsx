@@ -55,7 +55,7 @@ describe('command palette', () => {
     fireEvent.change(input, { target: { value: 'settings' } })
     fireEvent.keyDown(list, { key: 'ArrowDown' })
     fireEvent.keyDown(list, { key: 'ArrowUp' })
-    fireEvent.click(screen.getByRole('button', { name: /Settings/ }))
+    fireEvent.click(screen.getByRole('option', { name: /Settings/ }))
     expect(close).toHaveBeenCalledTimes(2)
     act(() => { rerender(<CommandPalette open={false} commands={commands} onClose={close} />) })
   })

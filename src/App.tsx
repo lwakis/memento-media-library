@@ -273,7 +273,7 @@ function AppInner() {
  const [snapshots,setSnapshots]=useState(()=>readSnapshots())
  const [isbnBatch,setIsbnBatch]=useState('')
  const scanSupported=useMemo(()=>typeof window!=='undefined'&&'BarcodeDetector' in window,[])
- const mobile=useMedia('(max-width: 760px)')
+ const mobile=useMedia('(max-width: 960px)')
  const [lang,setLang]=useState<Lang>(readLang)
  const [online,setOnline]=useState(()=>typeof navigator==='undefined'||navigator.onLine!==false)
  const [installPrompt,setInstallPrompt]=useState<{prompt:()=>Promise<void>}|null>(null)
@@ -381,10 +381,11 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
  /* the search box promises ⌘K — so it should answer to it, and Escape should always step back */
  useHotkeys({
    page, query, modal, selectedId, customizing, sitting, zen, windowPeek, photo, tour, palette,
-   confirm:!!confirm, shortcuts, searchRef,
-   setPalette, setShortcuts, setPhoto, setZen, setWindowPeek, setModal, setSelected, setSitting, setCustomizing,
+   confirm:!!confirm, shortcuts, diagnostics:showDiagnostics, searchRef,
+   setPalette, setShortcuts, setDiagnostics:setShowDiagnostics, setPhoto, setZen, setWindowPeek, setModal, setSelected, setSitting, setCustomizing,
    finishTour, setQuery, setConfirm, navigate, undoMove, undoRoom, notify, t,
  })
+ useEffect(()=>{setShowDiagnostics(false)},[page])
  useEffect(()=>{writeRaw(KEYS.collapsed,collapsed?'1':'0')},[collapsed])
  useEffect(()=>{document.title=titleFor(page,query,t(page))},[page,query,lang])
  useEffect(()=>{document.documentElement.lang=lang;saveLang(lang);setDateLocale(lang)},[lang])
