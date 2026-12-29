@@ -209,3 +209,12 @@
 .panel-io button,.panel-io label,.panel-reset{height:44px}
 .panel-body input[type=range],.hour-slider input{min-height:40px}
 }
+@media(max-width:360px){
+.segmented.seasons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.shelf-row{grid-template-columns:16px minmax(0,1fr) auto;grid-template-areas:"n s k" "t t f";row-gap:6px}
+.shelf-row .shelf-name{grid-area:n}
+.shelf-row select{grid-area:s}
+.shelf-row .shelf-kind{grid-area:k}
+.shelf-row .stepper{grid-area:t;justify-self:start}
+.shelf-row .figure-pick{grid-area:f;justify-self:end;min-width:44px}
+}

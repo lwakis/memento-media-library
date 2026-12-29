@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { seed, stubExternal } from './helpers'
 
@@ -11,7 +12,7 @@ const LIBRARY = JSON.stringify([
 ])
 const SHELVES = JSON.stringify([{ id: 'bookshelf', name: 'Bookshelf', subtitle: 'Home', ids: ['dune', 'blue', 'next', 'manga'], tone: 'walnut' }])
 
-async function open(page: import('@playwright/test').Page, route: string): Promise<void> {
+async function open(page: import('@playwright/test').Page, route: string, extra: Record<string, string> = {}): Promise<void> {
   await stubExternal(page)
   await seed(page, {
     'memento-onboarding': 'done',
@@ -22,6 +23,7 @@ async function open(page: import('@playwright/test').Page, route: string): Promi
     'memento-last-export': '2026-12-28T09:00:00.000Z',
     'memento-items': LIBRARY,
     'memento-shelves': SHELVES,
+    ...extra,
   })
   await page.goto('/' + route)
   await expect(page.locator('.app-shell')).toBeVisible()
@@ -161,4 +163,54 @@ test('landscape phones keep the mobile navigation and fit the width', async ({ p
   const width = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, view: window.innerWidth }))
   expect(width.view).toBe(844)
   expect(width.doc).toBeLessThanOrEqual(width.view)
+})
+
+test('mobile form fields are large enough to avoid iOS zoom', async ({ page }) => {
+  await open(page, '#/library')
+  await page.getByRole('button', { name: /Add to archive/ }).first().click()
+  await expect(page.locator('.form-modal')).toBeVisible()
+  const small = await page.evaluate(() => [...document.querySelectorAll('input,select,textarea')]
+    .filter((el) => !el.matches('input[type=checkbox],input[type=radio],input[type=range],input[type=file],input[type=hidden],input[type=color]'))
+    .filter((el) => { const s = getComputedStyle(el); const r = el.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0 })
+    .map((el) => ({ name: el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.getAttribute('name') || el.tagName, size: parseFloat(getComputedStyle(el).fontSize) }))
+    .filter((entry) => entry.size < 16))
+  expect(small).toEqual([])
+})
+
+test('mobile dark theme passes axe on key screens', async ({ page }) => {
+  const scan = async (name: string) => {
+    await page.waitForTimeout(name === 'room' ? 1200 : 400)
+    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    const blocking = results.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious')
+    expect(blocking.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`), `axe on dark ${name}`).toEqual([])
+  }
+  for (const [name, route] of [['home', '#/home'], ['library', '#/library'], ['settings', '#/settings'], ['room', '#/room']] as const) {
+    await open(page, route, { 'memento-theme': 'dark' })
+    await scan(name)
+  }
+  await open(page, '#/library', { 'memento-theme': 'dark' })
+  await page.getByRole('button', { name: /Add to archive/ }).first().click()
+  await expect(page.locator('.form-modal')).toBeVisible()
+  await scan('add')
+  await page.locator('.form-modal .modal-head .close-btn').click()
+  await page.keyboard.press('Control+p')
+  await expect(page.getByLabel('Find a command')).toBeVisible()
+  await scan('palette')
+})
+
+test('room panel tabs stay tappable at 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await open(page, '#/room')
+  await page.locator('.room-customize').click()
+  await expect(page.locator('.customize-panel')).toBeVisible()
+  const tabs = page.locator('.customize-panel .panel-tabs button')
+  const count = await tabs.count()
+  for (let i = 0; i < count; i++) {
+    await tabs.nth(i).click()
+    await page.waitForTimeout(250)
+    const small = await page.evaluate(() => [...document.querySelectorAll('.customize-panel button, .customize-panel select')]
+      .filter((el) => { const s = getComputedStyle(el); const r = el.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0 && (r.width < 40 || r.height < 40) })
+      .map((el) => `${el.tagName} ${el.getAttribute('aria-label') || el.textContent?.trim()}: ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`))
+    expect(small, `small room panel controls in tab ${i}`).toEqual([])
+  }
 })

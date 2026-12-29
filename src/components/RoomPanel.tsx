@@ -220,7 +220,7 @@ export function RoomPanel({
 
           <div className="panel-section">
             <span className="panel-label">{t('OUTSIDE THE WINDOW')}</span>
-            <div className="segmented four">
+            <div className="segmented four seasons">
               {(['date', 'spring', 'summer', 'autumn', 'winter'] as SeasonChoice[]).map((season) => (
                 <button key={season} className={config.season === season ? 'on' : ''} onClick={() => setConfig({ ...config, season })}>
                   {season === 'date' ? `${t('By date')} · ${t(seasonFor(config.season))}` : t(season[0].toUpperCase() + season.slice(1))}
