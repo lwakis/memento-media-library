@@ -130,6 +130,18 @@ describe('the media viewer', () => {
     expect(screen.getByRole('button', { name: 'Fit page' })).toBeInTheDocument()
   })
 
+  it('offers image notes only when the journal callback can save them', async () => {
+    await putMediaBlob('p1', new Blob(['one']))
+    const media = [attachment({ id: 'p1', name: '1.png', mime: 'image/png', role: 'image' })]
+    const first = render(<MediaViewer item={itemWith(media, { kind: 'Comic' })} onClose={vi.fn()} onAddNote={vi.fn()} />)
+    expect(await screen.findByRole('img', { name: /Dune — 1.png/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add a note' })).not.toBeInTheDocument()
+    first.unmount()
+    render(<MediaViewer item={itemWith(media, { kind: 'Comic' })} onClose={vi.fn()} onAddJournal={vi.fn()} />)
+    expect(await screen.findByRole('img', { name: /Dune — 1.png/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add a note' })).toBeInTheDocument()
+  })
+
   it('opens a CBZ archive as ordered pages', async () => {
     const zip = await makeZip([
       { name: '2.png', data: 'two' },
@@ -610,6 +622,78 @@ describe('the media viewer', () => {
     expect(screen.queryByRole('button', { name: 'Start over' })).not.toBeInTheDocument()
   })
 
+  it('restores the last track without overwriting other saved times', async () => {
+    await putMediaBlob('a1', new Blob(['one']))
+    await putMediaBlob('a2', new Blob(['two']))
+    const media = [
+      attachment({ id: 'a1', name: '01.mp3', mime: 'audio/mpeg', role: 'audio' }),
+      attachment({ id: 'a2', name: '02.mp3', mime: 'audio/mpeg', role: 'audio' }),
+    ]
+    localStorage.setItem(KEYS.reading, JSON.stringify({
+      [readingKey('i1', 'a1')]: { time: 42, trackId: 'a1', updatedAt: '2026-01-01T00:00:00.000Z' },
+      [readingKey('i1', 'a2')]: { time: 10, trackId: 'a2', updatedAt: '2026-01-02T00:00:00.000Z' },
+    }))
+    renderViewer(itemWith(media, { kind: 'Music Album', progress: 60 }))
+    expect(await screen.findAllByText('02.mp3')).not.toHaveLength(0)
+    await waitFor(() => expect(document.querySelector('.media-now-playing b')).toHaveTextContent('02.mp3'))
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '60')
+    expect(JSON.parse(localStorage.getItem(KEYS.reading) || '{}')[readingKey('i1', 'a1')].time).toBe(42)
+    const player = document.querySelector('audio') as HTMLAudioElement
+    Object.defineProperty(player, 'currentTime', { configurable: true, writable: true, value: 33 })
+    const visibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    try {
+      fireEvent(document, new Event('visibilitychange'))
+      expect(JSON.parse(localStorage.getItem(KEYS.reading) || '{}')[readingKey('i1', 'a2')].time).toBe(33)
+      player.currentTime = 44
+      fireEvent(window, new Event('pagehide'))
+      expect(JSON.parse(localStorage.getItem(KEYS.reading) || '{}')[readingKey('i1', 'a2')].time).toBe(44)
+    } finally {
+      if (visibility) Object.defineProperty(document, 'visibilityState', visibility)
+      else delete (document as unknown as { visibilityState?: unknown }).visibilityState
+    }
+  })
+
+  it('keeps playing when media session skips to the next track', async () => {
+    const playDesc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'play')
+    const pauseDesc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'pause')
+    const play = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(HTMLMediaElement.prototype, 'play', { configurable: true, value: play })
+    Object.defineProperty(HTMLMediaElement.prototype, 'pause', { configurable: true, value: vi.fn() })
+    const handlers: Record<string, (() => void) | null> = {}
+    Object.defineProperty(navigator, 'mediaSession', {
+      configurable: true,
+      value: { metadata: null, setActionHandler: vi.fn((action: string, handler: (() => void) | null) => { handlers[action] = handler }) },
+    })
+    vi.stubGlobal('MediaMetadata', class { constructor(public init: unknown) {} })
+    try {
+      await putMediaBlob('a1', new Blob(['one']))
+      await putMediaBlob('a2', new Blob(['two']))
+      const media = [
+        attachment({ id: 'a1', name: '01.mp3', mime: 'audio/mpeg', role: 'audio' }),
+        attachment({ id: 'a2', name: '02.mp3', mime: 'audio/mpeg', role: 'audio' }),
+      ]
+      renderViewer(itemWith(media, { kind: 'Music Album' }))
+      expect(await screen.findAllByText('01.mp3')).not.toHaveLength(0)
+      const player = document.querySelector('audio') as HTMLAudioElement
+      Object.defineProperty(player, 'paused', { configurable: true, value: true })
+      fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+      fireEvent(player, new Event('play'))
+      handlers.nexttrack?.()
+      await waitFor(() => expect(document.querySelector('.media-now-playing b')).toHaveTextContent('02.mp3'))
+      const second = document.querySelector('audio') as HTMLAudioElement
+      Object.defineProperty(second, 'duration', { configurable: true, value: 100 })
+      fireEvent(second, new Event('loadedmetadata'))
+      expect(play).toHaveBeenCalledTimes(2)
+    } finally {
+      delete (navigator as unknown as { mediaSession?: unknown }).mediaSession
+      if (playDesc) Object.defineProperty(HTMLMediaElement.prototype, 'play', playDesc)
+      else delete (HTMLMediaElement.prototype as unknown as Record<string, unknown>).play
+      if (pauseDesc) Object.defineProperty(HTMLMediaElement.prototype, 'pause', pauseDesc)
+      else delete (HTMLMediaElement.prototype as unknown as Record<string, unknown>).pause
+    }
+  })
+
   it('toggles fullscreen and opens the shortcuts panel from the keyboard', async () => {
     const requestFullscreen = vi.fn().mockResolvedValue(undefined)
     const exitFullscreen = vi.fn().mockResolvedValue(undefined)
@@ -698,6 +782,30 @@ describe('the media viewer', () => {
     } finally {
       restore()
     }
+  })
+
+  it('ignores diagonal scrolls and text selection in EPUB swipes', async () => {
+    await putMediaBlob('e1', new Blob([await epubZip()]))
+    const media = [attachment({ id: 'e1', name: 'book.epub', mime: 'application/epub+zip', role: 'epub' })]
+    renderViewer(itemWith(media))
+    expect(await screen.findByText('First chapter')).toBeInTheDocument()
+    const reader = document.querySelector('.media-reader-scroll') as HTMLElement
+    fireEvent.touchStart(reader, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchEnd(reader, { changedTouches: [{ clientX: 220, clientY: 400 }] })
+    expect(await screen.findByText('First chapter')).toBeInTheDocument()
+    const paragraph = screen.getByText('First chapter')
+    const range = document.createRange()
+    range.selectNodeContents(paragraph)
+    fireEvent.touchStart(reader, { touches: [{ clientX: 100, clientY: 100 }] })
+    const selection = window.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+    fireEvent.touchEnd(reader, { changedTouches: [{ clientX: 300, clientY: 100 }] })
+    expect(await screen.findByText('First chapter')).toBeInTheDocument()
+    selection?.removeAllRanges()
+    fireEvent.touchStart(reader, { touches: [{ clientX: 200, clientY: 100 }] })
+    fireEvent.touchEnd(reader, { changedTouches: [{ clientX: 100, clientY: 100 }] })
+    expect(await screen.findByText('Second chapter')).toBeInTheDocument()
   })
 
   it('covers text bookmarks, search clearing, broken text and a missing media list', async () => {

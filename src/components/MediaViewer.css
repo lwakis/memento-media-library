@@ -1,3 +1,5 @@
 .media-comic.fit-original .media-comic-stage{justify-content:flex-start;align-items:flex-start}
 .media-comic.fit-original .media-comic-stage img{margin:auto}
 .media-comic.fit-original:not(.vertical):not(.can-pan) .media-comic-stage{touch-action:auto}
+
+.media-reader-scroll{scroll-behavior:auto}

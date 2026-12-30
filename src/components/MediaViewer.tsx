@@ -45,6 +45,13 @@ function typingTarget(target: EventTarget | null): boolean {
   return element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.tagName === 'SELECT' || element.isContentEditable
 }
 
+function setScrollPosition(element: HTMLElement, top: number) {
+  const previous = element.style.scrollBehavior
+  element.style.scrollBehavior = 'auto'
+  element.scrollTop = top
+  element.style.scrollBehavior = previous
+}
+
 function controlTarget(target: EventTarget | null): boolean {
   const element = target as HTMLElement | null
   return Boolean(element && typeof element.closest === 'function' && element.closest('button,a,[role="button"]'))
@@ -488,7 +495,7 @@ function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll,
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const articleRef = useRef<HTMLElement>(null)
-  const touch = useRef<number | null>(null)
+  const touch = useRef<{ x: number; y: number } | null>(null)
   const chapter = book.chapters[index] ?? book.chapters[0]
   const go = (next: number) => {
     const clamped = Math.max(0, Math.min(book.chapters.length - 1, next))
@@ -498,7 +505,7 @@ function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll,
     const element = scrollRef.current
     if (!element) return
     const max = Math.max(0, element.scrollHeight - element.clientHeight)
-    element.scrollTop = max * scroll
+    setScrollPosition(element, max * scroll)
   }, [index, scrollNonce])
   useEffect(() => {
     const root = articleRef.current
@@ -529,15 +536,26 @@ function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll,
     const max = Math.max(1, element.scrollHeight - element.clientHeight)
     onScroll(Math.max(0, Math.min(1, element.scrollTop / max)))
   }
-  const onTouchStart = (event: TouchEvent) => { touch.current = event.touches.length === 1 ? event.touches[0]?.clientX ?? null : null }
+  const onTouchStart = (event: TouchEvent) => {
+    if (event.touches.length !== 1) { touch.current = null; return }
+    const first = event.touches[0]
+    if (!first) { touch.current = null; return }
+    window.getSelection()?.removeAllRanges()
+    touch.current = { x: first.clientX, y: first.clientY ?? 0 }
+  }
   const onTouchEnd = (event: TouchEvent) => {
     const start = touch.current
     touch.current = null
-    if (start === null) return
-    const end = event.changedTouches[0]?.clientX ?? start
+    if (!start) return
+    if (window.getSelection()?.toString().trim()) return
+    const end = event.changedTouches[0]
+    if (!end) return
+    const dx = end.clientX - start.x
+    const dy = (end.clientY ?? start.y) - start.y
+    if (Math.abs(dx) <= 50 || Math.abs(dx) <= Math.abs(dy)) return
     const rtl = settings.direction === 'rtl'
-    if (rtl ? end - start > 50 : start - end > 50) go(index + 1)
-    else if (rtl ? start - end > 50 : end - start > 50) go(index - 1)
+    if (rtl ? dx > 0 : dx < 0) go(index + 1)
+    else go(index - 1)
   }
   return (
     <div className="media-reader">
@@ -600,7 +618,7 @@ function TextReader({ text, markdown, scroll, scrollNonce, onScroll, highlight }
     const element = scrollRef.current
     if (!element) return
     const max = Math.max(0, element.scrollHeight - element.clientHeight)
-    element.scrollTop = max * scroll
+    setScrollPosition(element, max * scroll)
   }, [scrollNonce])
   useEffect(() => {
     const root = articleRef.current
@@ -952,6 +970,8 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
   const pendingPlayRef = useRef(false)
   const lastSaveRef = useRef(0)
   const [playing, setPlaying] = useState(false)
+  const playingRef = useRef(playing)
+  playingRef.current = playing
   const [repeat, setRepeat] = useState<'off' | 'all' | 'one'>('off')
   const [shuffle, setShuffle] = useState(false)
   const [speed, setSpeed] = useState(1)
@@ -964,6 +984,7 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
   const activeId = active?.attachment.id ?? ''
   const stateKey = active ? readingKey(itemId, active.attachment.id) : ''
   useEffect(() => {
+    lastSaveRef.current = 0
     setPlaying(false)
     setCurrentTime(0)
     setDuration(0)
@@ -972,9 +993,17 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
   useEffect(() => {
     const media = mediaRef.current
     if (!media || !stateKey) return
-    return () => {
+    const save = () => {
       const time = Number.isFinite(media.currentTime) ? media.currentTime : 0
       saveReadingState(stateKey, { time, trackId: activeId })
+    }
+    const onVisibility = () => { if (document.visibilityState === 'hidden') save() }
+    window.addEventListener('pagehide', save)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('pagehide', save)
+      document.removeEventListener('visibilitychange', onVisibility)
+      save()
     }
   }, [stateKey, activeId])
   if (!active) return <div className="media-error" role="alert"><p>{t('No playable source is attached.')}</p></div>
@@ -988,7 +1017,7 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
   const go = (next: number) => {
     const clamped = Math.max(0, Math.min(tracks.length - 1, next))
     if (clamped === index) return
-    if (playing) pendingPlayRef.current = true
+    if (playingRef.current) pendingPlayRef.current = true
     onSelect(tracks[clamped].attachment.id)
     onProgress?.(Math.round(((clamped + 1) / tracks.length) * 100))
   }
@@ -996,7 +1025,7 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
     if (tracks.length < 2) return
     let next = index
     while (next === index) next = Math.floor(Math.random() * tracks.length)
-    if (playing) pendingPlayRef.current = true
+    if (playingRef.current) pendingPlayRef.current = true
     onSelect(tracks[next].attachment.id)
     onProgress?.(Math.round(((next + 1) / tracks.length) * 100))
   }
@@ -1126,10 +1155,14 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
         session.metadata = new MediaMetadata({ title: active.attachment.name, artist: title, album: title })
       }
       session.setActionHandler('play', () => {
+        pendingPlayRef.current = false
         const media = mediaRef.current
         if (media) startPlayback(media)
       })
-      session.setActionHandler('pause', () => { mediaRef.current?.pause() })
+      session.setActionHandler('pause', () => {
+        pendingPlayRef.current = false
+        mediaRef.current?.pause()
+      })
       session.setActionHandler('previoustrack', () => go(index - 1))
       session.setActionHandler('nexttrack', () => { if (shuffle) goRandom(); else go(index + 1) })
       session.setActionHandler('seekbackward', (details) => seek(-(details?.seekOffset ?? 10)))
@@ -1145,7 +1178,7 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
         session.setActionHandler('seekforward', null)
       } catch { /* ignore */ }
     }
-  }, [active.attachment.id, active.attachment.name, title, index, tracks.length, shuffle])
+  }, [active.attachment.id, active.attachment.name, title, index, tracks.length, shuffle, duration])
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (typingTarget(event.target)) return
@@ -1207,7 +1240,7 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
                       className={at === index ? 'on' : ''}
                       aria-current={at === index ? 'true' : undefined}
                       onClick={() => {
-                        if (playing) pendingPlayRef.current = true
+                        if (playingRef.current) pendingPlayRef.current = true
                         onSelect(track.attachment.id)
                         onProgress?.(Math.round(((at + 1) / tracks.length) * 100))
                       }}
@@ -1280,7 +1313,7 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
   const [comicIndex, setComicIndex] = useState(0)
   const [textScroll, setTextScroll] = useState(0)
   const [textNonce, setTextNonce] = useState(0)
-  const [progressPercent, setProgressPercent] = useState(0)
+  const [progressPercent, setProgressPercent] = useState(() => Math.max(0, Math.min(100, Math.round(item.progress ?? 0))))
   const [fullscreen, setFullscreen] = useState(false)
   const [chromeHidden, setChromeHidden] = useState(false)
   const [reading, setReading] = useState<ReadingState>({})
@@ -1320,8 +1353,18 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
         urls.forEach((url) => URL.revokeObjectURL(url))
         return
       }
+      let nextSelected = loaded[0]?.attachment.id ?? ''
+      const nextMode = loaded.length ? viewerModeFor(loaded.map((source) => source.attachment)) : null
+      if (nextMode === 'audio' || nextMode === 'video') {
+        const recent = loaded
+          .map((source) => ({ id: source.attachment.id, state: readReadingState(readingKey(item.id, source.attachment.id)) }))
+          .filter((entry) => entry.state?.updatedAt)
+          .sort((a, b) => (b.state?.updatedAt ?? '').localeCompare(a.state?.updatedAt ?? ''))[0]
+        if (recent) nextSelected = recent.id
+      }
       setSources(loaded)
       setMissing(gone)
+      setSelectedId(nextSelected)
       setLoading(false)
       if (!loaded.length) setError(t('No readable source is attached to this object.'))
     })()
@@ -1330,22 +1373,6 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
       urls.forEach((url) => URL.revokeObjectURL(url))
     }
   }, [item.id, media])
-
-  useEffect(() => {
-    if (!sources.length) return
-    const nextMode = viewerModeFor(sources.map((source) => source.attachment))
-    if (nextMode === 'audio' || nextMode === 'video') {
-      const recent = sources
-        .map((source) => ({ id: source.attachment.id, state: readReadingState(readingKey(item.id, source.attachment.id)) }))
-        .filter((entry) => entry.state?.updatedAt)
-        .sort((a, b) => (b.state?.updatedAt ?? '').localeCompare(a.state?.updatedAt ?? ''))[0]
-      if (recent) {
-        setSelectedId(recent.id)
-        return
-      }
-    }
-    setSelectedId(sources[0].attachment.id)
-  }, [sources, item.id])
 
   const byRole = useMemo(() => {
     const map = new Map<MediaRole, LoadedSource[]>()
@@ -1386,7 +1413,7 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
     setEpubScroll(0)
     setComicIndex(0)
     setTextScroll(0)
-    setProgressPercent(0)
+    setProgressPercent(Math.max(0, Math.min(100, Math.round(item.progress ?? 0))))
     lastReported.current = -1
     setChromeHidden(false)
   }, [selected?.attachment.id])
@@ -1397,12 +1424,20 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
 
   useEffect(() => {
     lastScrollSaveRef.current = 0
-    return () => {
+    const flush = () => {
       const pending = pendingScrollRef.current
       if (pending && pending.key === stateKey) {
         saveReadingState(pending.key, pending.patch)
         pendingScrollRef.current = null
       }
+    }
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flush() }
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', onVisibility)
+      flush()
     }
   }, [stateKey])
 
@@ -1795,6 +1830,7 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
   const epubAtEnd = !!doc.epub && epubIndex >= doc.epub.chapters.length - 1 && epubScroll >= 0.9
   const textAtEnd = mode === 'text' && textScroll >= 0.9
   const canFinish = mode === 'video' || ((mode === 'comic' || mode === 'image') ? comicAtEnd : mode === 'epub' ? epubAtEnd : mode === 'text' ? textAtEnd : false)
+  const canAddReaderNote = (mode === 'comic' || mode === 'image') ? Boolean(onAddJournal) : Boolean(onAddNote)
   return (
     <Dialog open onClose={onClose} label={item.title} className={`media-viewer reader-${settings.theme}${chromeHidden ? ' chrome-hidden' : ''}`} backdropClassName="media-viewer-backdrop">
       <header className="media-viewer-bar">
@@ -1840,7 +1876,7 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
           {(mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image') && (
             <button type="button" className="media-tool" aria-label={t('Reader settings')} aria-pressed={panel === 'settings'} onClick={() => openPanel('settings')}><Settings size={14} /><span>{t('Settings')}</span></button>
           )}
-          {(mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image') && (onAddNote || onAddJournal) && (
+          {(mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image') && canAddReaderNote && (
             <button type="button" className="media-tool" aria-label={t('Add a note')} aria-pressed={panel === 'note'} onClick={() => openPanel('note')}><Quote size={14} /></button>
           )}
           {canFinish && item.status !== 'Completed' && (
