@@ -645,7 +645,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .media-card:hover{transform:translateY(-5px)}
 
 /* ------------------------------ 3D room ------------------------------ */
-.page-scroll.room-scroll{padding:0;max-width:none;height:calc(100vh - 76px);overflow:hidden}
+.main-area.room-main{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+.room-main>.topbar,.room-main>.shell-notice{flex:0 0 auto}
+.room-main .page-scroll.room-scroll{flex:1;min-height:0;height:auto;width:100%;margin:0}
+.page-scroll.room-scroll{padding:0;max-width:none;overflow:hidden}
 .room-page{position:relative;height:100%;width:100%}
 .room-page canvas{display:block;touch-action:none}
 .room-page::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 42%,transparent 54%,rgba(58,36,19,.17) 100%)}
@@ -748,6 +751,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .main-area{margin-left:206px}
   .page-scroll{padding-inline:30px}
   .topbar{padding-inline:30px}
+  .breadcrumbs{display:none}
+  .top-actions{flex:1;min-width:0;gap:10px}
+  .searchbox{flex:1;width:auto;min-width:0}
   .gallery-grid,.library-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   .books-row{gap:10px}
   .physical-shelf{padding-inline:20px}
@@ -821,7 +827,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .room-bottom{left:24px;right:24px;bottom:20px}
 }
 @media(max-width:960px){
-  .page-scroll.room-scroll{height:calc(100vh - 62px)}
   .room-hud{padding:16px}
   .room-heading h1{font-size:27px;margin:8px 0 6px}
   .room-heading p{display:none}
@@ -1164,21 +1169,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media (prefers-reduced-motion:reduce){.room-loading-shelf i{animation:none}}
 
 /* --- phones: a search you can actually type in, and strips that scroll --- */
-@supports (height:100dvh){
-  .page-scroll.room-scroll{height:calc(100dvh - 76px)}
-}
 @media (max-width:960px){
-  .topbar{gap:10px}
-  .breadcrumbs{display:none}
   .top-actions{flex:1;min-width:0;gap:8px}
-  .searchbox{flex:1;width:auto;min-width:0;height:34px;border:1px solid var(--line);border-radius:3px;padding:0 10px;background:var(--field)}
+  .searchbox{flex:1;width:auto;min-width:0;border:1px solid var(--line);border-radius:3px;padding:0 10px;background:var(--field)}
   .searchbox input{display:block;font-size:11px}
-  .searchbox kbd{display:none}
-
-  @supports (height:100dvh){
-    .page-scroll.room-scroll{height:calc(100dvh - 62px)}
-  }
-
   .tag-filters{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 16px;padding:0 16px 4px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent 100%);mask-image:linear-gradient(90deg,#000 90%,transparent 100%)}
   .tag-filters::-webkit-scrollbar{display:none}
   .tag-filters>span{display:none}
@@ -1302,6 +1296,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   animation:tour-in .35s ease both;
 }
 @keyframes tour-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes pill-in{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 .tour-close{position:absolute;top:8px;right:8px;width:24px;height:24px;display:grid;place-items:center;border:0;background:transparent;color:#a48c72;cursor:pointer;border-radius:3px}
 .tour-close:hover{background:rgba(120,90,60,.08);color:var(--wood-deep)}
 .tour-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:rgba(183,143,91,.16);color:#8a5a2b;margin-bottom:9px}
@@ -1402,7 +1397,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   background:rgba(251,246,236,.95);border:1px solid var(--line-strong);border-radius:24px;
   box-shadow:0 12px 32px rgba(60,38,20,.2);backdrop-filter:blur(12px);
   color:var(--text-soft);font-size:10px;letter-spacing:.2px;white-space:nowrap;
-  animation:tour-in .3s ease both;
+  animation:pill-in .3s ease both;
 }
 .sit-pill svg{color:#a87a43}
 .sit-pill button{
@@ -1448,7 +1443,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   display:flex;align-items:center;gap:7px;padding:8px 14px;border-radius:20px;cursor:pointer;
   background:rgba(251,246,236,.88);border:1px solid var(--line-strong);backdrop-filter:blur(10px);
   color:#8d7860;font-size:9.5px;letter-spacing:.2px;white-space:nowrap;
-  animation:tour-in .6s ease both;
+  animation:pill-in .6s ease both;
 }
 .wake-pill b{color:#6b4f33;font-weight:600}
 .room-page.zen .wake-pill{opacity:.5;transition:opacity .3s}
@@ -1658,10 +1653,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:960px){
   .sidebar{display:none}
   .main-area,.sidebar.collapsed~.main-area{margin-left:0}
-  .breadcrumbs{display:none}
-  .searchbox{width:auto;flex:1;border:1px solid var(--line);border-radius:20px;padding:0 12px;height:36px}
-  .searchbox input{display:block}
-  .searchbox kbd{display:none}
+  .searchbox{border:1px solid var(--line);border-radius:20px;padding:0 12px;height:36px}
   .topbar{gap:10px}
   .page-scroll{padding-bottom:96px}
   .page-intro h1{font-size:29px}
@@ -1811,7 +1803,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 @media (pointer:coarse){
   button,a[role="button"],select,input[type="button"]{min-height:44px}
-  .text-link{min-height:44px;display:inline-flex;align-items:center}
+  .text-link{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
 }
 @media (max-width:960px){
   .offline-pill{bottom:76px}
@@ -2216,8 +2208,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   :root{--mobile-nav:calc(60px + env(safe-area-inset-bottom))}
 
   /* topbar: comfortable touch targets */
-  .searchbox{height:40px}
-  .searchbox input{height:100%}
   .ambience-btn{width:44px;height:44px}
   .topbar .add-btn{width:44px;height:44px}
   .icon-btn{width:44px;height:44px;flex:0 0 auto}
@@ -2267,6 +2257,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .photo-tray{bottom:calc(var(--mobile-nav) + 16px)}
   .room-player{bottom:calc(var(--mobile-nav) + 36px)}
   .sit-pill,.wake-pill{bottom:calc(var(--mobile-nav) + 36px)}
+  .room-page.zen .wake-pill{opacity:1}
   .room-tour{bottom:calc(var(--mobile-nav) + 38px)}
 
   /* modals: close stays reachable while scrolling */
@@ -2297,7 +2288,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
   /* tags and note actions: tappable without oversized chips */
   .tag-chip{min-height:44px;padding:0 0 0 10px}
-  .tag-chip button{width:32px;height:32px;min-width:32px;min-height:32px}
   .tag-input button{min-width:44px;min-height:44px}
   .note-meta button,.reading-title button,.note-cancel{min-width:44px;min-height:44px}
 
@@ -2320,11 +2310,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .tour-skip{min-width:40px}
   .detail-progress input[type=range]{min-height:40px}
   .a11y-row input{width:20px;height:20px;flex:0 0 auto;margin-top:2px}
-}
-@media (max-width:960px){
   .view-presets input{flex:0 0 120px;width:120px;min-width:0}
-}
-@media (max-width:960px){
   .library-tools>.sort-select{min-width:0}
   .sort-select select{flex:1 1 auto;min-width:0;max-width:100%;text-overflow:ellipsis}
 }
@@ -2335,8 +2321,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media (max-width:960px){
   .ambience-pop{top:64px}
   .room-page.has-player .room-bottom{opacity:0;pointer-events:none}
-}
-@media (max-width:960px){
   .media-viewer-tools .media-tool{flex:0 0 auto;white-space:nowrap}
   .media-viewer-tools{-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent 100%);mask-image:linear-gradient(90deg,#000 92%,transparent 100%)}
   .detail-backdrop,.modal-backdrop{padding:8px 8px calc(var(--mobile-nav) + 8px)}
@@ -2352,13 +2336,30 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .goal-fields fieldset label{min-height:44px}
   .goal-fields input[type=checkbox]{width:20px;height:20px}
   .ambience-pop input[type=range]{min-height:40px}
-  .room-player-btn,.room-player-close{min-width:36px}
+  .room-player-btn,.room-player-close{min-width:40px}
+  .media-viewer-body .outline-btn,.media-viewer .media-panel .outline-btn{min-height:44px}
 }
 @media (max-height:500px) and (max-width:960px){
   .media-comic img,.media-comic.fit-page img,.media-comic.spread.fit-page img,.media-comic.vertical.fit-page img{max-height:calc(100vh - 190px)}
+  .panel-shell{top:8px;max-height:calc(100% - 16px)}
 }
 @media (max-width:960px){
+  .room-player-body{grid-template-columns:minmax(0,1fr)}
+  .room-player-controls{flex-wrap:wrap}
+  .bulk-count{flex:0 0 100%}
+  .bulk-bar select{min-width:0;max-width:100%;flex:1 1 140px}
+  .bulk-bar .bulk-tag{flex:1 1 90px;width:auto;min-width:0}
+  .ambience-pop{max-height:calc(100dvh - 84px);overflow-y:auto;overscroll-behavior:contain}
+}
+@media (max-width:960px),(pointer:coarse){
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea{font-size:16px!important}
+  .more-details summary{min-height:44px;display:flex;align-items:center}
+}
+@media (pointer:coarse){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]),select,textarea{min-height:44px}
+  .searchbox{height:44px}
+  .searchbox input{height:100%}
+  .collapse-btn,.ambience-btn,.icon-btn,.room-tool,.card-quick-btn,.close-btn,.panel-icon-btn,.note-meta button,.reading-title button,.note-cancel,.tag-suggestions button{min-width:44px}
 }
 [data-theme='dark'] .eyebrow{color:var(--brass-deep)}
 [data-theme='dark'] .text-link{color:var(--brass-deep)}

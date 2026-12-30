@@ -218,3 +218,7 @@
 .shelf-row .stepper{grid-area:t;justify-self:start}
 .shelf-row .figure-pick{grid-area:f;justify-self:end;min-width:44px}
 }
+@media (max-height:500px) and (max-width:960px){
+.customize-panel{overflow-y:auto}
+.panel-body{flex:none;overflow:visible}
+}

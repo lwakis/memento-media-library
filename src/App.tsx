@@ -354,8 +354,10 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
  /* after a while of doing nothing the controls step back and the room is simply there */
  useEffect(()=>{
    if(page!=='The Room'||photo||tour||modal||selected||customizing||sitting||zen)return
-   const idle=window.setTimeout(()=>setZen(true),20000)
-   const wake=()=>{window.clearTimeout(idle);window.setTimeout(()=>setZen(false),0)}
+   let idle=0
+   const arm=()=>{window.clearTimeout(idle);idle=window.setTimeout(()=>setZen(true),20000)}
+   const wake=()=>arm()
+   arm()
    window.addEventListener('pointermove',wake,{passive:true})
    window.addEventListener('keydown',wake)
    return()=>{window.clearTimeout(idle);window.removeEventListener('pointermove',wake);window.removeEventListener('keydown',wake)}
@@ -858,7 +860,7 @@ const kept=(ok:boolean)=>{if(!ok){setSaveOk(false);notify(t('Not saved — this 
    <nav>{nav.map(n=><button key={n.label} className={`nav-item ${page===n.label?'active':''}`} onClick={()=>openPage(n.label)} title={t(n.label)} aria-label={collapsed?t(n.label):undefined} aria-current={page===n.label?'page':undefined}><n.icon size={16}/>{!collapsed&&<span>{t(n.label)}</span>}{!collapsed&&n.label==='My Shelves'&&<span className="nav-count" aria-hidden="true">{shelves.length}</span>}</button>)}</nav>
    <div className="sidebar-bottom"><button className={`nav-item ${page==='Settings'?'active':''}`} onClick={()=>openPage('Settings')} title={t('Settings')} aria-label={t('Settings')}><Settings size={16}/>{!collapsed&&<span>{t('Settings')}</span>}</button><div className="profile"><div className="avatar">M</div>{!collapsed&&<div><strong>{t('My Archive')}</strong><small>{t('Personal collection')}</small></div>}<MoreHorizontal size={16}/></div></div>
   </aside>
-  <main className="main-area" id="main" tabIndex={-1}>
+  <main className={`main-area ${page==='The Room'?'room-main':''}`} id="main" tabIndex={-1}>
    <header className="topbar"><div className="breadcrumbs"><span>{t('YOUR ARCHIVE')}</span><ChevronRight size={14}/><b>{t(page).toUpperCase()}</b></div><div className="top-actions"><SearchField label={t('Search your collection')} ariaLabel={t('Search your collection')} placeholder={t('Search your universe...')} value={query} onChange={onSearch} shortcut="⌘ K" inputRef={searchRef}/><div className="top-group" role="group" aria-label={t('The room and its sound')}><AmbiencePlayer onKindChange={setAmbience}/><button className="icon-btn theme-toggle" aria-label={t(theme==='light'?'Switch to the dark room':'Switch to the daylight room')} aria-pressed={theme==='dark'} title={t(theme==='light'?'Dark room':'Daylight room')} onClick={()=>setTheme(theme==='light'?'dark':'light')}><Sun size={14} className={theme==='light'?'lit':''}/><Moon size={14} className={theme==='dark'?'lit':''}/></button></div><button className="icon-btn" aria-label={t('Command palette')} title={`${t('Command palette')} (⌘P)`} onClick={()=>setPalette(true)}><Command size={16}/></button><button className="icon-btn" aria-label={t('Keyboard shortcuts')} title={`${t('Keyboard shortcuts')} (?)`} onClick={()=>setShortcuts(true)}><Keyboard size={16}/></button><button className="icon-btn" aria-label={t('About this archive')} title={t('About this archive')} onClick={()=>openPage('About')}><CircleHelp size={16}/></button><button className="add-btn" onClick={openAdd} title={t('Add an object to your archive')}><Plus size={16}/> {t('Add to archive')}</button></div></header>
     {(!saveOk||backup)&&!noticeHidden&&<div className="shell-notice compact" role="status">
       {!saveOk
