@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type TouchEvent, type WheelEvent as ReactWheelEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type TouchEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import {
   Bookmark, Check, ChevronLeft, ChevronRight, Disc3, Download, ExternalLink, Grid, Keyboard, List, Loader2, Maximize, Minimize,
   Minus, Pause, Play, Plus, Quote, Repeat, Repeat1, RotateCw, Search, Settings, Shuffle, SkipBack, SkipForward, Trash2,
@@ -7,6 +7,7 @@ import {
 import type { Item, MediaAttachment, MediaRole } from '../types'
 import { count, t } from '../lib/i18n'
 import { Dialog } from './ui/Dialog'
+import './MediaViewer.css'
 import { getMediaBlob } from '../lib/mediaStore'
 import { readSourceBytes, readSourceText, viewerActionLabel, viewerModeFor, type MediaViewerMode } from '../lib/media'
 import { parseEpub, type EpubBook, type EpubTocEntry } from '../lib/epub'
@@ -36,6 +37,22 @@ const READER_FONT_STACKS: Record<ReaderFont, string> = {
   sans: "system-ui, -apple-system, 'Segoe UI', sans-serif",
   literary: "'Playfair Display', Georgia, 'Times New Roman', serif",
   mono: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+}
+
+function typingTarget(target: EventTarget | null): boolean {
+  const element = target as HTMLElement | null
+  if (!element) return false
+  return element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.tagName === 'SELECT' || element.isContentEditable
+}
+
+function controlTarget(target: EventTarget | null): boolean {
+  const element = target as HTMLElement | null
+  return Boolean(element && typeof element.closest === 'function' && element.closest('button,a,[role="button"]'))
+}
+
+function viewerControl(target: EventTarget | null): boolean {
+  const element = target as HTMLElement | null
+  return Boolean(element && typeof element.closest === 'function' && element.closest('button,a,input,select,textarea,label,[role="button"],.media-reader-nav,.media-comic-tools'))
 }
 
 function ViewerError({ text, onClose }: { text: string; onClose: () => void }) {
@@ -232,7 +249,6 @@ function ShortcutsPanel({ mode, onClose }: { mode: MediaViewerMode | null; onClo
       ['0', t('Reset zoom')],
       ['R', t('Rotate')],
       ['Space', t('Next')],
-      ['B', t('Add bookmark')],
       ['G', t('Pages')],
       ['S', t('Reader settings')],
       ['M', t('Manga mode')],
@@ -241,11 +257,15 @@ function ShortcutsPanel({ mode, onClose }: { mode: MediaViewerMode | null; onClo
       ['P', t('Play / pause')],
     )
   }
+  if (mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image') {
+    rows.push(['B', t('Add bookmark')])
+  }
   if (mode === 'audio' || mode === 'video') {
     rows.push(
       ['Space', t('Play / pause')],
       ['← / →', `${t('Back 10 seconds')} / ${t('Forward 10 seconds')}`],
       ['Shift + ← / →', t('Previous / Next')],
+      ['N / P', `${t('Next track')} / ${t('Previous track')}`],
       ['M', t('Mute')],
     )
   }
@@ -338,7 +358,9 @@ function NotePanel({ mode, page, chapter, initialText, onSave, onClose }: {
   return (
     <PanelShell title={t('Note or quote')} onClose={onClose}>
       <textarea className="media-note-text" value={text} onChange={(event) => setText(event.target.value)} placeholder={t('What did you notice?')} aria-label={t('A note or a quote')} autoFocus />
-      <input className="media-note-at" value={at} onChange={(event) => setAt(event.target.value)} placeholder={t('Page, chapter or timecode')} aria-label={t('Where it is')} />
+      {mode === 'comic' || mode === 'image'
+        ? <p className="media-panel-note">{at}</p>
+        : <input className="media-note-at" value={at} onChange={(event) => setAt(event.target.value)} placeholder={t('Page, chapter or timecode')} aria-label={t('Where it is')} />}
       {(mode === 'epub' || mode === 'text') && (
         <button type="button" className={`note-toggle ${quote ? 'on' : ''}`} aria-pressed={quote} onClick={() => setQuote(!quote)}><Quote size={12} /> {t('Quote')}</button>
       )}
@@ -488,8 +510,7 @@ function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll,
   }, [chapter?.html, highlight])
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.tagName === 'BUTTON' || target.isContentEditable)) return
+      if (typingTarget(event.target)) return
       const rtl = settings.direction === 'rtl'
       if (event.key === 'ArrowLeft') { event.preventDefault(); go(rtl ? index + 1 : index - 1) }
       else if (event.key === 'ArrowRight') { event.preventDefault(); go(rtl ? index - 1 : index + 1) }
@@ -508,7 +529,7 @@ function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll,
     const max = Math.max(1, element.scrollHeight - element.clientHeight)
     onScroll(Math.max(0, Math.min(1, element.scrollTop / max)))
   }
-  const onTouchStart = (event: TouchEvent) => { touch.current = event.touches[0]?.clientX ?? null }
+  const onTouchStart = (event: TouchEvent) => { touch.current = event.touches.length === 1 ? event.touches[0]?.clientX ?? null : null }
   const onTouchEnd = (event: TouchEvent) => {
     const start = touch.current
     touch.current = null
@@ -529,16 +550,17 @@ function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll,
             const anchor = target.closest('a')
             if (!anchor) return
             event.preventDefault()
+            const href = anchor.getAttribute('href') || ''
             const targetPath = anchor.getAttribute('data-epub-target')
             if (targetPath) {
               const found = book.chapters.findIndex((entry) => entry.path.toLowerCase() === targetPath.toLowerCase())
               if (found >= 0) go(found)
               return
             }
-            const href = anchor.getAttribute('href') || ''
             if (href.startsWith('#')) {
               const id = href.slice(1)
-              const element = id ? document.getElementById(id) : null
+              const root = articleRef.current
+              const element = id && root ? Array.from(root.querySelectorAll('[id]')).find((entry) => entry.id === id) ?? null : null
               if (element && typeof element.scrollIntoView === 'function') {
                 try { element.scrollIntoView({ block: 'start' }) } catch { /* jsdom has no layout */ }
               }
@@ -667,12 +689,13 @@ function ComicReader({ pages, title, index, onIndexChange, fit, direction, sprea
   useEffect(() => { setZoom(1); setRotate(0); setPan({ x: 0, y: 0 }); setPlaying(false); visibleRef.current = index }, [pages])
   useEffect(() => { setZoom(1); setRotate(0); setPan({ x: 0, y: 0 }) }, [index])
   useEffect(() => {
-    if (!playing || autoAdvance <= 0 || pages.length <= 1) return
+    if (!playing || pages.length <= 1) return
+    const delay = autoAdvance > 0 ? autoAdvance : 5
     const timer = window.setInterval(() => {
       const next = start + step
       if (next >= pages.length) { setPlaying(false); return }
       changeRef.current(next)
-    }, autoAdvance * 1000)
+    }, delay * 1000)
     return () => window.clearInterval(timer)
   }, [playing, autoAdvance, start, step, pages.length])
   useEffect(() => {
@@ -717,8 +740,8 @@ function ComicReader({ pages, title, index, onIndexChange, fit, direction, sprea
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.tagName === 'BUTTON' || target.isContentEditable)) return
+      if (typingTarget(event.target)) return
+      if (controlTarget(event.target) && (event.key === ' ' || event.key === 'Enter')) return
       const rtl = direction === 'rtl'
       const key = event.key
       const lower = key.toLowerCase()
@@ -744,7 +767,6 @@ function ComicReader({ pages, title, index, onIndexChange, fit, direction, sprea
   })
   if (!page) return <div className="media-error" role="alert"><p>{t('No pages found.')}</p></div>
   const visible = vertical ? pages : pages.slice(start, start + range.count)
-  const ordered = !vertical && direction === 'rtl' && visible.length > 1 ? [...visible].reverse() : visible
   const counter = vertical
     ? `${index + 1} / ${pages.length}`
     : visible.length > 1 ? `${start + 1}–${start + visible.length} / ${pages.length}` : `${start + 1} / ${pages.length}`
@@ -755,9 +777,9 @@ function ComicReader({ pages, title, index, onIndexChange, fit, direction, sprea
   const zoomBy = (delta: number) => setZoom((value) => Math.max(1, Math.min(4, Math.round((value + delta) * 100) / 100)))
   const resetZoom = () => { setZoom(1); setPan({ x: 0, y: 0 }) }
   const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-    if (vertical) return
+    if (viewerControl(event.target)) { touch.current = null; return }
     const touches = event.touches
-    if (touches.length >= 2) {
+    if (!vertical && touches.length >= 2) {
       const a = touches[0]
       const b = touches[1]
       const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
@@ -796,7 +818,6 @@ function ComicReader({ pages, title, index, onIndexChange, fit, direction, sprea
     if (canPan) setPan({ x: state.panX + dx, y: state.panY + dy })
   }
   const onTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
-    if (vertical) return
     const state = touch.current
     touch.current = null
     if (!state || state.pinch) return
@@ -805,6 +826,10 @@ function ComicReader({ pages, title, index, onIndexChange, fit, direction, sprea
     const dx = end.clientX - state.startX
     const dy = (end.clientY ?? state.startY) - state.startY
     const elapsed = Date.now() - state.startTime
+    if (vertical) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && elapsed < 500) onToggleChrome?.()
+      return
+    }
     if (canPan) return
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
       const rtl = direction === 'rtl'
@@ -823,7 +848,7 @@ function ComicReader({ pages, title, index, onIndexChange, fit, direction, sprea
     }
   }
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (vertical || event.pointerType === 'touch' || !canPan) return
+    if (vertical || event.pointerType === 'touch' || !canPan || viewerControl(event.target)) return
     drag.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, panX: pan.x, panY: pan.y }
     event.currentTarget.setPointerCapture?.(event.pointerId)
   }
@@ -836,12 +861,12 @@ function ComicReader({ pages, title, index, onIndexChange, fit, direction, sprea
     if (drag.current?.pointerId === event.pointerId) drag.current = null
   }
   const onWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
-    if (vertical || !(event.ctrlKey || event.metaKey || event.altKey)) return
+    if (vertical || !(event.ctrlKey || event.metaKey || event.altKey) || viewerControl(event.target)) return
     event.preventDefault()
     zoomBy(event.deltaY < 0 ? 0.25 : -0.25)
   }
-  const onDoubleClick = () => {
-    if (vertical) return
+  const onDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (vertical || viewerControl(event.target)) return
     if (zoom > 1) resetZoom()
     else { setZoom(2); setPan({ x: 0, y: 0 }) }
   }
@@ -872,7 +897,7 @@ function ComicReader({ pages, title, index, onIndexChange, fit, direction, sprea
               decoding="async"
             />
           ))
-          : ordered.map((entry, at) => (
+          : visible.map((entry, at) => (
             <img
               key={`${entry.url}-${at}`}
               src={entry.url}
@@ -924,6 +949,7 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
 }) {
   const active = tracks.find((track) => track.attachment.id === selectedId) ?? tracks[0]
   const mediaRef = useRef<HTMLMediaElement | null>(null)
+  const pendingPlayRef = useRef(false)
   const lastSaveRef = useRef(0)
   const [playing, setPlaying] = useState(false)
   const [repeat, setRepeat] = useState<'off' | 'all' | 'one'>('off')
@@ -943,17 +969,26 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
     setDuration(0)
     setShowResume(false)
   }, [activeId])
-  useEffect(() => () => {
+  useEffect(() => {
     const media = mediaRef.current
     if (!media || !stateKey) return
-    const time = Number.isFinite(media.currentTime) ? media.currentTime : 0
-    saveReadingState(stateKey, { time, trackId: activeId })
+    return () => {
+      const time = Number.isFinite(media.currentTime) ? media.currentTime : 0
+      saveReadingState(stateKey, { time, trackId: activeId })
+    }
   }, [stateKey, activeId])
   if (!active) return <div className="media-error" role="alert"><p>{t('No playable source is attached.')}</p></div>
   const index = tracks.indexOf(active)
+  const startPlayback = (media: HTMLMediaElement) => {
+    try {
+      const result = media.play()
+      if (result && typeof result.catch === 'function') void result.catch(() => {})
+    } catch { /* autoplay may be refused */ }
+  }
   const go = (next: number) => {
     const clamped = Math.max(0, Math.min(tracks.length - 1, next))
     if (clamped === index) return
+    if (playing) pendingPlayRef.current = true
     onSelect(tracks[clamped].attachment.id)
     onProgress?.(Math.round(((clamped + 1) / tracks.length) * 100))
   }
@@ -961,6 +996,7 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
     if (tracks.length < 2) return
     let next = index
     while (next === index) next = Math.floor(Math.random() * tracks.length)
+    if (playing) pendingPlayRef.current = true
     onSelect(tracks[next].attachment.id)
     onProgress?.(Math.round(((next + 1) / tracks.length) * 100))
   }
@@ -974,11 +1010,10 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
     const media = mediaRef.current
     if (!media) return
     if (media.paused) {
-      try {
-        const result = media.play()
-        if (result && typeof result.catch === 'function') void result.catch(() => {})
-      } catch { /* autoplay may be refused */ }
+      pendingPlayRef.current = false
+      startPlayback(media)
     } else {
+      pendingPlayRef.current = false
       media.pause()
     }
   }
@@ -996,19 +1031,29 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
       const media = mediaRef.current
       if (media) {
         media.currentTime = 0
-        try {
-          const result = media.play()
-          if (result && typeof result.catch === 'function') void result.catch(() => {})
-        } catch { /* ignore */ }
+        pendingPlayRef.current = false
+        startPlayback(media)
       }
       return
     }
     if (repeat === 'all' || index < tracks.length - 1) {
+      if (tracks.length === 1) {
+        const media = mediaRef.current
+        if (media) {
+          media.currentTime = 0
+          pendingPlayRef.current = false
+          startPlayback(media)
+        }
+        return
+      }
+      pendingPlayRef.current = true
       if (shuffle) goRandom()
       else if (index < tracks.length - 1) go(index + 1)
       else go(0)
       return
     }
+    pendingPlayRef.current = false
+    setPlaying(false)
     onProgress?.(100)
     onFinished?.()
   }
@@ -1058,6 +1103,10 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
     } else {
       setShowResume(false)
     }
+    if (pendingPlayRef.current) {
+      pendingPlayRef.current = false
+      startPlayback(media)
+    }
   }
   const handleTimeUpdate = () => {
     const media = mediaRef.current
@@ -1078,16 +1127,13 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
       }
       session.setActionHandler('play', () => {
         const media = mediaRef.current
-        if (media) {
-          try {
-            const result = media.play()
-            if (result && typeof result.catch === 'function') void result.catch(() => {})
-          } catch { /* ignore */ }
-        }
+        if (media) startPlayback(media)
       })
       session.setActionHandler('pause', () => { mediaRef.current?.pause() })
       session.setActionHandler('previoustrack', () => go(index - 1))
       session.setActionHandler('nexttrack', () => { if (shuffle) goRandom(); else go(index + 1) })
+      session.setActionHandler('seekbackward', (details) => seek(-(details?.seekOffset ?? 10)))
+      session.setActionHandler('seekforward', (details) => seek(details?.seekOffset ?? 10))
     } catch { /* unsupported action */ }
     return () => {
       try {
@@ -1095,13 +1141,15 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
         session.setActionHandler('pause', null)
         session.setActionHandler('previoustrack', null)
         session.setActionHandler('nexttrack', null)
+        session.setActionHandler('seekbackward', null)
+        session.setActionHandler('seekforward', null)
       } catch { /* ignore */ }
     }
   }, [active.attachment.id, active.attachment.name, title, index, tracks.length, shuffle])
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.tagName === 'BUTTON' || target.isContentEditable)) return
+      if (typingTarget(event.target)) return
+      if (controlTarget(event.target) && (event.key === ' ' || event.key === 'Enter')) return
       if (event.key === ' ') { event.preventDefault(); playPause() }
       else if (event.key === 'ArrowLeft') { event.preventDefault(); if (event.shiftKey) go(index - 1); else seek(-10) }
       else if (event.key === 'ArrowRight') { event.preventDefault(); if (event.shiftKey) go(index + 1); else seek(10) }
@@ -1157,7 +1205,9 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
                     <button
                       type="button"
                       className={at === index ? 'on' : ''}
+                      aria-current={at === index ? 'true' : undefined}
                       onClick={() => {
+                        if (playing) pendingPlayRef.current = true
                         onSelect(track.attachment.id)
                         onProgress?.(Math.round(((at + 1) / tracks.length) * 100))
                       }}
@@ -1236,6 +1286,8 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
   const [reading, setReading] = useState<ReadingState>({})
   const [selectedText, setSelectedText] = useState('')
   const lastReported = useRef(-1)
+  const lastScrollSaveRef = useRef(0)
+  const pendingScrollRef = useRef<{ key: string; patch: Partial<ReadingState> } | null>(null)
   const mode = sources.length ? viewerModeFor(sources.map((source) => source.attachment)) : declaredMode
   const onReadingSessionRef = useRef(onReadingSession)
   onReadingSessionRef.current = onReadingSession
@@ -1281,8 +1333,19 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
 
   useEffect(() => {
     if (!sources.length) return
+    const nextMode = viewerModeFor(sources.map((source) => source.attachment))
+    if (nextMode === 'audio' || nextMode === 'video') {
+      const recent = sources
+        .map((source) => ({ id: source.attachment.id, state: readReadingState(readingKey(item.id, source.attachment.id)) }))
+        .filter((entry) => entry.state?.updatedAt)
+        .sort((a, b) => (b.state?.updatedAt ?? '').localeCompare(a.state?.updatedAt ?? ''))[0]
+      if (recent) {
+        setSelectedId(recent.id)
+        return
+      }
+    }
     setSelectedId(sources[0].attachment.id)
-  }, [sources])
+  }, [sources, item.id])
 
   const byRole = useMemo(() => {
     const map = new Map<MediaRole, LoadedSource[]>()
@@ -1330,6 +1393,17 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
 
   useEffect(() => {
     setReading(stateKey ? readReadingState(stateKey) ?? {} : {})
+  }, [stateKey])
+
+  useEffect(() => {
+    lastScrollSaveRef.current = 0
+    return () => {
+      const pending = pendingScrollRef.current
+      if (pending && pending.key === stateKey) {
+        saveReadingState(pending.key, pending.patch)
+        pendingScrollRef.current = null
+      }
+    }
   }, [stateKey])
 
   useEffect(() => {
@@ -1459,6 +1533,18 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
 
   const updateReading = (patch: Partial<ReadingState>) => {
     if (!stateKey) return
+    pendingScrollRef.current = null
+    lastScrollSaveRef.current = 0
+    saveReadingState(stateKey, patch)
+    setReading(readReadingState(stateKey) ?? {})
+  }
+
+  const saveScroll = (patch: Partial<ReadingState>) => {
+    if (!stateKey) return
+    pendingScrollRef.current = { key: stateKey, patch }
+    const now = Date.now()
+    if (now - lastScrollSaveRef.current < 500) return
+    lastScrollSaveRef.current = now
     saveReadingState(stateKey, patch)
     setReading(readReadingState(stateKey) ?? {})
   }
@@ -1487,13 +1573,13 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
 
   const onEpubScroll = (ratio: number) => {
     setEpubScroll(ratio)
-    updateReading({ chapter: epubIndex, scroll: ratio })
+    saveScroll({ chapter: epubIndex, scroll: ratio })
     if (doc.epub) reportProgress(((epubIndex + ratio) / doc.epub.chapters.length) * 100)
   }
 
   const onTextScroll = (ratio: number) => {
     setTextScroll(ratio)
-    updateReading({ scroll: ratio })
+    saveScroll({ scroll: ratio })
     reportProgress(ratio * 100)
   }
 
@@ -1649,8 +1735,7 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.tagName === 'BUTTON' || target.isContentEditable)) return
+      if (typingTarget(event.target)) return
       if (event.key === '?') {
         event.preventDefault()
         setPanel((current) => current === 'shortcuts' ? null : 'shortcuts')
@@ -1665,6 +1750,18 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [mode])
+
+  useEffect(() => {
+    if (!panel) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setPanel(null)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [panel])
 
   const pickerSources = mode === 'epub' ? epubSources
     : mode === 'pdf' ? pdfSources
@@ -1715,6 +1812,9 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
           {mode === 'audio' && onListenInRoom && (
             <button type="button" className="media-tool" onClick={onListenInRoom}><Disc3 size={14} /><span>{t('Listen in the room')}</span></button>
           )}
+          {selectedText && onAddNote && (
+            <button type="button" className="media-tool" onClick={() => { onAddNote(selectedText, { quote: true, at: quoteLocation }); setSelectedText(''); window.getSelection()?.removeAllRanges() }}><Quote size={14} /><span>{t('Save quote')}</span></button>
+          )}
           {(mode === 'epub' || mode === 'text') && (
             <>
               <button type="button" className="media-tool" aria-label={t('Smaller text')} onClick={() => changeSize(-10)}><Minus size={14} /></button>
@@ -1739,9 +1839,6 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
           )}
           {(mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image') && (
             <button type="button" className="media-tool" aria-label={t('Reader settings')} aria-pressed={panel === 'settings'} onClick={() => openPanel('settings')}><Settings size={14} /><span>{t('Settings')}</span></button>
-          )}
-          {selectedText && onAddNote && (
-            <button type="button" className="media-tool" onClick={() => { onAddNote(selectedText, { quote: true, at: quoteLocation }); setSelectedText(''); window.getSelection()?.removeAllRanges() }}><Quote size={14} /><span>{t('Save quote')}</span></button>
           )}
           {(mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image') && (onAddNote || onAddJournal) && (
             <button type="button" className="media-tool" aria-label={t('Add a note')} aria-pressed={panel === 'note'} onClick={() => openPanel('note')}><Quote size={14} /></button>
@@ -1872,7 +1969,7 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
         <SearchPanel
           mode={mode}
           query={searchQuery}
-          onQueryChange={(value) => { setSearchQuery(value); if (!value.trim()) setHighlight('') }}
+          onQueryChange={(value) => { setSearchQuery(value); setHighlight('') }}
           results={searchResults}
           onPick={pickSearchResult}
           onClear={() => { setSearchQuery(''); setHighlight('') }}

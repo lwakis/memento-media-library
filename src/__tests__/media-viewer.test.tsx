@@ -828,8 +828,8 @@ describe('the media viewer', () => {
     const pause = vi.fn()
     Object.defineProperty(HTMLMediaElement.prototype, 'play', { configurable: true, value: play })
     Object.defineProperty(HTMLMediaElement.prototype, 'pause', { configurable: true, value: pause })
-    const handlers: Record<string, (() => void) | null> = {}
-    const setActionHandler = vi.fn((action: string, handler: (() => void) | null) => { handlers[action] = handler })
+    const handlers: Record<string, ((details?: { seekOffset?: number }) => void) | null> = {}
+    const setActionHandler = vi.fn((action: string, handler: ((details?: { seekOffset?: number }) => void) | null) => { handlers[action] = handler })
     Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: { metadata: null, setActionHandler } })
     vi.stubGlobal('MediaMetadata', class { constructor(public init: unknown) {} })
     try {
@@ -863,6 +863,10 @@ describe('the media viewer', () => {
       handlers.pause?.()
       handlers.previoustrack?.()
       handlers.nexttrack?.()
+      handlers.seekbackward?.({ seekOffset: 5 })
+      handlers.seekforward?.({ seekOffset: 5 })
+      handlers.seekbackward?.()
+      handlers.seekforward?.()
       fireEvent.click(screen.getByRole('button', { name: 'Shuffle' }))
       handlers.nexttrack?.()
       fireEvent.click(screen.getByRole('button', { name: 'Repeat off' }))
@@ -1174,6 +1178,91 @@ describe('the media viewer', () => {
       delete (HTMLElement.prototype as unknown as Record<string, unknown>).requestFullscreen
       delete (document as unknown as Record<string, unknown>).exitFullscreen
       delete (document as unknown as Record<string, unknown>).fullscreenElement
+    }
+  })
+
+  it('closes an open reader panel with Escape before closing the viewer', async () => {
+    await putMediaBlob('t1', new Blob(['Hello from a local file']))
+    const media = [attachment({ id: 't1', name: 'notes.txt', role: 'text' })]
+    const view = renderViewer(itemWith(media))
+    expect(await screen.findByText('Hello from a local file')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reader settings' }))
+    expect(screen.getByRole('complementary', { name: 'Reader settings' })).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('complementary', { name: 'Reader settings' })).not.toBeInTheDocument()
+    expect(view.onClose).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(view.onClose).toHaveBeenCalled()
+  })
+
+  it('toggles controls with a tap in vertical manga mode', async () => {
+    for (let i = 1; i <= 2; i += 1) await putMediaBlob(`p${i}`, new Blob([`page ${i}`]))
+    const media = Array.from({ length: 2 }, (_, i) => attachment({ id: `p${i + 1}`, name: `${i + 1}.png`, mime: 'image/png', role: 'image' }))
+    renderViewer(itemWith(media, { kind: 'Manga' }))
+    expect(await screen.findByRole('img', { name: /Dune — 1.png/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reader settings' }))
+    fireEvent.click(screen.getByLabelText('Vertical scroll'))
+    fireEvent.click(screen.getByRole('button', { name: 'Close panel' }))
+    const comic = document.querySelector('.media-comic') as HTMLElement
+    fireEvent.touchStart(comic, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchEnd(comic, { changedTouches: [{ clientX: 102, clientY: 102 }] })
+    expect(document.querySelector('.media-viewer')).toHaveClass('chrome-hidden')
+    fireEvent.touchStart(comic, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchEnd(comic, { changedTouches: [{ clientX: 102, clientY: 102 }] })
+    expect(document.querySelector('.media-viewer')).not.toHaveClass('chrome-hidden')
+  })
+
+  it('keeps the earlier page first in a right-to-left manga spread', async () => {
+    for (let i = 1; i <= 3; i += 1) await putMediaBlob(`p${i}`, new Blob([`page ${i}`]))
+    const media = Array.from({ length: 3 }, (_, i) => attachment({ id: `p${i + 1}`, name: `${i + 1}.png`, mime: 'image/png', role: 'image' }))
+    renderViewer(itemWith(media, { kind: 'Manga' }))
+    expect(await screen.findByRole('img', { name: /Dune — 1.png/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reader settings' }))
+    fireEvent.click(screen.getByLabelText('Manga mode'))
+    fireEvent.click(screen.getByRole('button', { name: 'Close panel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByRole('img', { name: /Dune — 2.png/ })).toBeInTheDocument()
+    expect(screen.getAllByRole('img').map((image) => image.getAttribute('alt'))).toEqual(['Dune — 2.png', 'Dune — 3.png'])
+  })
+
+  it('continues playback across tracks and remembers the last one', async () => {
+    const playDesc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'play')
+    const pauseDesc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'pause')
+    const play = vi.fn().mockResolvedValue(undefined)
+    const pause = vi.fn()
+    Object.defineProperty(HTMLMediaElement.prototype, 'play', { configurable: true, value: play })
+    Object.defineProperty(HTMLMediaElement.prototype, 'pause', { configurable: true, value: pause })
+    try {
+      await putMediaBlob('a1', new Blob(['one']))
+      await putMediaBlob('a2', new Blob(['two']))
+      const media = [
+        attachment({ id: 'a1', name: '01.mp3', mime: 'audio/mpeg', role: 'audio' }),
+        attachment({ id: 'a2', name: '02.mp3', mime: 'audio/mpeg', role: 'audio' }),
+      ]
+      const first = renderViewer(itemWith(media, { kind: 'Music Album' }))
+      expect(await screen.findAllByText('01.mp3')).not.toHaveLength(0)
+      const player = document.querySelector('audio') as HTMLAudioElement
+      Object.defineProperty(player, 'paused', { configurable: true, value: true })
+      fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+      expect(play).toHaveBeenCalledTimes(1)
+      fireEvent(player, new Event('play'))
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+      await waitFor(() => expect(document.querySelector('.media-now-playing b')).toHaveTextContent('02.mp3'))
+      const second = document.querySelector('audio') as HTMLAudioElement
+      Object.defineProperty(second, 'duration', { configurable: true, value: 100 })
+      Object.defineProperty(second, 'currentTime', { configurable: true, writable: true, value: 0 })
+      fireEvent(second, new Event('loadedmetadata'))
+      expect(play).toHaveBeenCalledTimes(2)
+      Object.defineProperty(second, 'currentTime', { configurable: true, writable: true, value: 12 })
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      first.unmount()
+      renderViewer(itemWith(media, { kind: 'Music Album' }))
+      await waitFor(() => expect(document.querySelector('.media-now-playing b')).toHaveTextContent('02.mp3'))
+    } finally {
+      if (playDesc) Object.defineProperty(HTMLMediaElement.prototype, 'play', playDesc)
+      else delete (HTMLMediaElement.prototype as unknown as Record<string, unknown>).play
+      if (pauseDesc) Object.defineProperty(HTMLMediaElement.prototype, 'pause', pauseDesc)
+      else delete (HTMLMediaElement.prototype as unknown as Record<string, unknown>).pause
     }
   })
 })
