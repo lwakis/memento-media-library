@@ -86,6 +86,8 @@ export function sanitizeEpubHtml(
     if (!raw || raw.startsWith('#') || isExternalHref(raw)) return
     const target = resolveZipPath(chapterPath, raw)
     node.setAttribute('data-epub-target', target)
+    const hash = raw.indexOf('#')
+    if (hash >= 0 && raw.slice(hash + 1)) node.setAttribute('data-epub-anchor', raw.slice(hash + 1))
     node.setAttribute('href', '#')
   })
   doc.querySelectorAll('img[src]').forEach((node) => {

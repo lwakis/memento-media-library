@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type TouchEvent, type WheelEvent as ReactWheelEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type TouchEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import {
   Bookmark, Check, ChevronLeft, ChevronRight, Disc3, Download, ExternalLink, Grid, Keyboard, List, Loader2, Maximize, Minimize,
   Minus, Pause, Play, Plus, Quote, Repeat, Repeat1, RotateCw, Search, Settings, Shuffle, SkipBack, SkipForward, Trash2,
@@ -22,7 +22,7 @@ import {
 type LoadedSource = { attachment: MediaAttachment; url: string; blob?: Blob }
 type ProgressHandler = (percent: number) => void
 type Panel = 'contents' | 'search' | 'bookmarks' | 'settings' | 'shortcuts' | 'note' | null
-type SearchResult = { key: string; title: string; snippet: string; count?: number; chapterIndex?: number; index?: number }
+type SearchResult = { key: string; title: string; snippet: string; count?: number; chapterIndex?: number; index?: number; occurrence?: number }
 
 const READER_THEMES: ReaderTheme[] = ['paper', 'sepia', 'dark', 'night', 'green']
 const READER_THEME_LABELS: Record<ReaderTheme, string> = { paper: 'Paper', sepia: 'Sepia', dark: 'Dark', night: 'Night', green: 'Green' }
@@ -446,7 +446,7 @@ function clearHighlights(root: HTMLElement) {
   })
 }
 
-function highlightElement(root: HTMLElement, query: string): HTMLElement | null {
+function highlightElement(root: HTMLElement, query: string, occurrence = 0): HTMLElement | null {
   clearHighlights(root)
   const needle = query.trim().toLowerCase()
   if (!needle) return null
@@ -458,6 +458,8 @@ function highlightElement(root: HTMLElement, query: string): HTMLElement | null 
     node = walker.nextNode()
   }
   let first: HTMLElement | null = null
+  let chosen: HTMLElement | null = null
+  let matchIndex = 0
   for (const textNode of nodes) {
     const text = textNode.nodeValue || ''
     const lower = text.toLowerCase()
@@ -476,11 +478,13 @@ function highlightElement(root: HTMLElement, query: string): HTMLElement | null 
       mark.textContent = text.slice(at, at + needle.length)
       fragment.appendChild(mark)
       if (!first) first = mark
+      if (matchIndex === occurrence) chosen = mark
+      matchIndex += 1
       from = at + needle.length
     }
     textNode.parentNode?.replaceChild(fragment, textNode)
   }
-  return first
+  return chosen ?? first
 }
 
 function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll, highlight, settings }: {
@@ -496,25 +500,41 @@ function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll,
   const scrollRef = useRef<HTMLDivElement>(null)
   const articleRef = useRef<HTMLElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
+  const pendingAnchor = useRef<string | null>(null)
   const chapter = book.chapters[index] ?? book.chapters[0]
   const go = (next: number) => {
     const clamped = Math.max(0, Math.min(book.chapters.length - 1, next))
     if (clamped !== index) onIndexChange(clamped)
   }
-  useEffect(() => {
+  const scrollToAnchor = (raw: string) => {
+    const root = articleRef.current
+    if (!root || !raw) return
+    let id = raw
+    try { id = decodeURIComponent(raw) } catch { /* keep the raw fragment */ }
+    const target = root.id === id ? root : Array.from(root.querySelectorAll('[id]')).find((entry) => entry.id === id) ?? null
+    if (!target || typeof target.scrollIntoView !== 'function') return
+    try { target.scrollIntoView({ block: 'start' }) } catch { /* jsdom has no layout */ }
+  }
+  useLayoutEffect(() => {
     const element = scrollRef.current
     if (!element) return
     const max = Math.max(0, element.scrollHeight - element.clientHeight)
     setScrollPosition(element, max * scroll)
   }, [index, scrollNonce])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = articleRef.current
     if (!root) return
     const first = highlightElement(root, highlight)
     if (first && typeof first.scrollIntoView === 'function') {
       try { first.scrollIntoView({ block: 'center' }) } catch { /* jsdom has no layout */ }
     }
-  }, [chapter?.html, highlight])
+  }, [chapter?.html, highlight, scrollNonce])
+  useLayoutEffect(() => {
+    const anchor = pendingAnchor.current
+    if (!anchor) return
+    pendingAnchor.current = null
+    scrollToAnchor(anchor)
+  }, [chapter?.html])
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (typingTarget(event.target)) return
@@ -572,17 +592,18 @@ function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll,
             const targetPath = anchor.getAttribute('data-epub-target')
             if (targetPath) {
               const found = book.chapters.findIndex((entry) => entry.path.toLowerCase() === targetPath.toLowerCase())
-              if (found >= 0) go(found)
+              if (found >= 0) {
+                const section = anchor.getAttribute('data-epub-anchor')
+                if (found === index) {
+                  if (section) scrollToAnchor(section)
+                } else {
+                  pendingAnchor.current = section
+                  go(found)
+                }
+              }
               return
             }
-            if (href.startsWith('#')) {
-              const id = href.slice(1)
-              const root = articleRef.current
-              const element = id && root ? Array.from(root.querySelectorAll('[id]')).find((entry) => entry.id === id) ?? null : null
-              if (element && typeof element.scrollIntoView === 'function') {
-                try { element.scrollIntoView({ block: 'start' }) } catch { /* jsdom has no layout */ }
-              }
-            }
+            if (href.startsWith('#')) scrollToAnchor(href.slice(1))
           }}
           dangerouslySetInnerHTML={{ __html: chapter.html }}
         />
@@ -603,31 +624,32 @@ function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll,
   )
 }
 
-function TextReader({ text, markdown, scroll, scrollNonce, onScroll, highlight }: {
+function TextReader({ text, markdown, scroll, scrollNonce, onScroll, highlight, highlightOccurrence }: {
   text: string
   markdown: boolean
   scroll: number
   scrollNonce: number
   onScroll: (ratio: number) => void
   highlight: string
+  highlightOccurrence: number
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const articleRef = useRef<HTMLElement>(null)
   const html = useMemo(() => markdown ? markdownToHtml(text) : plainTextToHtml(text), [markdown, text])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = scrollRef.current
     if (!element) return
     const max = Math.max(0, element.scrollHeight - element.clientHeight)
     setScrollPosition(element, max * scroll)
   }, [scrollNonce])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = articleRef.current
     if (!root) return
-    const first = highlightElement(root, highlight)
+    const first = highlightElement(root, highlight, highlightOccurrence)
     if (first && typeof first.scrollIntoView === 'function') {
       try { first.scrollIntoView({ block: 'center' }) } catch { /* jsdom has no layout */ }
     }
-  }, [html, highlight])
+  }, [html, highlight, highlightOccurrence, scrollNonce])
   const handleScroll = () => {
     const element = scrollRef.current
     if (!element) return
@@ -726,12 +748,12 @@ function ComicReader({ pages, title, index, onIndexChange, fit, direction, sprea
       }
     }
   }, [start, pages, step, vertical])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!vertical) { visibleRef.current = index; return }
     visibleRef.current = index
     scrollToPage(index)
   }, [vertical, pages])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!vertical) { visibleRef.current = index; return }
     if (visibleRef.current === index) return
     visibleRef.current = index
@@ -1307,6 +1329,7 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
   const [panel, setPanel] = useState<Panel>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [highlight, setHighlight] = useState('')
+  const [highlightIndex, setHighlightIndex] = useState(0)
   const [epubIndex, setEpubIndex] = useState(0)
   const [epubScroll, setEpubScroll] = useState(0)
   const [epubNonce, setEpubNonce] = useState(0)
@@ -1361,6 +1384,15 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
           .filter((entry) => entry.state?.updatedAt)
           .sort((a, b) => (b.state?.updatedAt ?? '').localeCompare(a.state?.updatedAt ?? ''))[0]
         if (recent) nextSelected = recent.id
+      } else if (nextMode === 'image') {
+        const images = loaded.filter((source) => source.attachment.role === 'image')
+        if (images.length) {
+          const saved = readReadingState(readingKey(item.id, images[0].attachment.id))
+          const page = Math.max(0, Math.min(images.length - 1, saved?.page ?? 0))
+          setComicIndex(page)
+          setReading(saved ?? {})
+          setProgressPercent(Math.round(((page + 1) / images.length) * 100))
+        }
       }
       setSources(loaded)
       setMissing(gone)
@@ -1404,11 +1436,13 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
   const stateKey = selected && (mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image')
     ? readingKey(item.id, selected.attachment.id)
     : ''
+  const isMarkdown = selected ? /\.(md|markdown)$/i.test(selected.attachment.name) || selected.attachment.mime.toLowerCase().includes('markdown') : false
 
   useEffect(() => {
     setPanel(null)
     setSearchQuery('')
     setHighlight('')
+    setHighlightIndex(0)
     setEpubIndex(0)
     setEpubScroll(0)
     setComicIndex(0)
@@ -1497,15 +1531,35 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
           const book = await parseEpub(await readSourceBytes(selected))
           if (cancelled) { book.urls.forEach((url) => URL.revokeObjectURL(url)); return }
           urls.push(...book.urls)
+          const saved = stateKey ? readReadingState(stateKey) : null
+          const chapter = Math.max(0, Math.min(book.chapters.length - 1, saved?.chapter ?? 0))
+          setEpubIndex(chapter)
+          setEpubScroll(saved?.scroll ?? 0)
+          setEpubNonce((value) => value + 1)
+          setReading(saved ?? {})
+          setProgressPercent(Math.round(((chapter + 1) / book.chapters.length) * 100))
           setDoc({ epub: book })
         } else if (mode === 'comic') {
           const book = await parseComicArchive(await readSourceBytes(selected))
           if (cancelled) { book.urls.forEach((url) => URL.revokeObjectURL(url)); return }
           urls.push(...book.urls)
+          const saved = stateKey ? readReadingState(stateKey) : null
+          const page = Math.max(0, Math.min(book.pages.length - 1, saved?.page ?? 0))
+          setComicIndex(page)
+          setReading(saved ?? {})
+          setProgressPercent(Math.round(((page + 1) / book.pages.length) * 100))
           setDoc({ pages: book.pages })
         } else {
           const text = await readSourceText(selected)
-          if (!cancelled) setDoc({ text })
+          if (!cancelled) {
+            const saved = stateKey ? readReadingState(stateKey) : null
+            const ratio = Math.max(0, Math.min(1, saved?.scroll ?? 0))
+            setTextScroll(ratio)
+            setTextNonce((value) => value + 1)
+            setReading(saved ?? {})
+            setProgressPercent(Math.round(ratio * 100))
+            setDoc({ text })
+          }
         }
       } catch (err) {
         if (!cancelled) setDocError(err instanceof Error ? err.message : t('Could not open this source.'))
@@ -1586,6 +1640,8 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
 
   const goEpub = (next: number) => {
     if (!doc.epub) return
+    setHighlight('')
+    setHighlightIndex(0)
     const clamped = Math.max(0, Math.min(doc.epub.chapters.length - 1, next))
     if (clamped === epubIndex) return
     setEpubIndex(clamped)
@@ -1684,6 +1740,8 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
   }
 
   const jumpBookmark = (bookmark: ReaderBookmark) => {
+    setHighlight('')
+    setHighlightIndex(0)
     if (mode === 'epub' && doc.epub) {
       const chapter = Math.max(0, Math.min(doc.epub.chapters.length - 1, bookmark.chapter ?? 0))
       setEpubIndex(chapter)
@@ -1717,12 +1775,13 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
       return results
     }
     if (mode === 'text' && doc.text !== undefined) {
-      return findTextMatches(doc.text, query).slice(0, 80).map((match) => ({
-        key: `m-${match.index}`, title: t('Text'), snippet: match.snippet, index: match.index,
+      const source = isMarkdown ? plainTextFromHtml(markdownToHtml(doc.text)) : doc.text
+      return findTextMatches(source, query).slice(0, 80).map((match, occurrence) => ({
+        key: `m-${match.index}`, title: t('Text'), snippet: match.snippet, index: match.index, occurrence,
       }))
     }
     return []
-  }, [mode, doc, searchQuery])
+  }, [mode, doc, searchQuery, isMarkdown])
 
   const pickSearchResult = (result: SearchResult) => {
     if (mode === 'epub' && doc.epub) {
@@ -1732,16 +1791,19 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
       setEpubNonce((value) => value + 1)
       updateReading({ chapter: chapterIndex, scroll: 0 })
       setHighlight(searchQuery.trim())
+      setHighlightIndex(0)
       setPanel(null)
       reportProgress(Math.round(((chapterIndex + 1) / doc.epub.chapters.length) * 100))
       return
     }
     if (mode === 'text' && doc.text !== undefined) {
-      const ratio = doc.text.length ? Math.min(1, (result.index ?? 0) / doc.text.length) : 0
+      const source = isMarkdown ? plainTextFromHtml(markdownToHtml(doc.text)) : doc.text
+      const ratio = source.length ? Math.min(1, (result.index ?? 0) / source.length) : 0
       setTextScroll(ratio)
       setTextNonce((value) => value + 1)
       updateReading({ scroll: ratio })
       setHighlight(searchQuery.trim())
+      setHighlightIndex(result.occurrence ?? 0)
       setPanel(null)
       reportProgress(Math.round(ratio * 100))
     }
@@ -1821,7 +1883,6 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
     '--reader-justify': settings.justify ? 'justify' : 'left',
     '--reader-direction': settings.direction,
   } as CSSProperties
-  const isMarkdown = selected ? /\.(md|markdown)$/i.test(selected.attachment.name) || selected.attachment.mime.toLowerCase().includes('markdown') : false
   const bookmarkedPages = useMemo(() => new Set((reading.bookmarks ?? []).map((entry) => entry.page).filter((page): page is number => typeof page === 'number')), [reading.bookmarks])
   const showProgress = mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image' || mode === 'audio' || mode === 'video'
   const comicPages = mode === 'comic' ? doc.pages : mode === 'image' ? imagePages : undefined
@@ -1973,6 +2034,7 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
                   scrollNonce={textNonce}
                   onScroll={onTextScroll}
                   highlight={highlight}
+                  highlightOccurrence={highlightIndex}
                 />
               )
         )}
@@ -2005,10 +2067,10 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
         <SearchPanel
           mode={mode}
           query={searchQuery}
-          onQueryChange={(value) => { setSearchQuery(value); setHighlight('') }}
+          onQueryChange={(value) => { setSearchQuery(value); setHighlight(''); setHighlightIndex(0) }}
           results={searchResults}
           onPick={pickSearchResult}
-          onClear={() => { setSearchQuery(''); setHighlight('') }}
+          onClear={() => { setSearchQuery(''); setHighlight(''); setHighlightIndex(0) }}
           onClose={() => setPanel(null)}
         />
       )}

@@ -156,6 +156,30 @@ describe('the media viewer', () => {
     expect(await screen.findByRole('img', { name: /Dune — 2.png/ })).toBeInTheDocument()
   })
 
+  it('restores the saved page for images and comic archives', async () => {
+    for (let i = 1; i <= 4; i += 1) await putMediaBlob(`p${i}`, new Blob([`page ${i}`]))
+    const images = Array.from({ length: 4 }, (_, i) => attachment({ id: `p${i + 1}`, name: `${i + 1}.png`, mime: 'image/png', role: 'image' }))
+    saveReadingState(readingKey('i1', 'p1'), { page: 2 })
+    const first = renderViewer(itemWith(images, { kind: 'Manga' }))
+    expect(await screen.findByRole('img', { name: /Dune — 3.png/ })).toBeInTheDocument()
+    expect(screen.getByText('3 / 4')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '75')
+    first.unmount()
+
+    const zip = await makeZip([
+      { name: '1.png', data: 'one' },
+      { name: '2.png', data: 'two' },
+      { name: '3.png', data: 'three' },
+    ])
+    await putMediaBlob('c1', new Blob([zip]))
+    const comic = [attachment({ id: 'c1', name: 'comic.cbz', mime: 'application/zip', role: 'comic' })]
+    saveReadingState(readingKey('i1', 'c1'), { page: 1 })
+    renderViewer(itemWith(comic, { kind: 'Comic' }))
+    expect(await screen.findByRole('img', { name: /Dune — 2.png/ })).toBeInTheDocument()
+    expect(screen.getByText('2 / 3')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '67')
+  })
+
   it('reads an EPUB chapter by chapter and keeps links inside the reader', async () => {
     await putMediaBlob('e1', new Blob([await epubZip()]))
     const onProgress = vi.fn()
@@ -495,6 +519,38 @@ describe('the media viewer', () => {
     }
   })
 
+  it('jumps to the chosen text search match and searches rendered markdown', async () => {
+    const restore = mockScrollMetrics()
+    const scrollDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView')
+    const scrolled: Element[] = []
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(function (this: Element) { scrolled.push(this) }),
+    })
+    try {
+      await putMediaBlob('t1', new Blob(['# Heading\n\n[link](https://example.com) first hit\n\nsecond hit and third hit']))
+      const media = [attachment({ id: 't1', name: 'notes.md', mime: 'text/markdown', role: 'text' })]
+      renderViewer(itemWith(media))
+      expect(await screen.findByRole('heading', { name: 'Heading' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Search in text' }))
+      const panel = screen.getByRole('complementary', { name: 'Search in text' })
+      const input = within(panel).getByLabelText('Search in text')
+      fireEvent.change(input, { target: { value: 'example' } })
+      expect(within(panel).getByText('No matches.')).toBeInTheDocument()
+      fireEvent.change(input, { target: { value: 'hit' } })
+      expect(within(panel).getByText('3 matches')).toBeInTheDocument()
+      const results = within(panel).getAllByRole('button', { name: /hit/ })
+      scrolled.length = 0
+      fireEvent.click(results[1])
+      await waitFor(() => expect(document.querySelectorAll('mark.reader-hit').length).toBe(3))
+      expect(scrolled[scrolled.length - 1]).toBe(document.querySelectorAll('mark.reader-hit')[1])
+    } finally {
+      if (scrollDesc) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', scrollDesc)
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollIntoView
+      restore()
+    }
+  })
+
   it('offers comic page grid, slider, zoom, rotation, spread, direction and auto-advance', async () => {
     await putMediaBlob('p1', new Blob(['one']))
     await putMediaBlob('p2', new Blob(['two']))
@@ -806,6 +862,33 @@ describe('the media viewer', () => {
     fireEvent.touchStart(reader, { touches: [{ clientX: 200, clientY: 100 }] })
     fireEvent.touchEnd(reader, { changedTouches: [{ clientX: 100, clientY: 100 }] })
     expect(await screen.findByText('Second chapter')).toBeInTheDocument()
+  })
+
+  it('follows an internal EPUB link to a section in another chapter', async () => {
+    const zip = await makeZip([
+      { name: 'META-INF/container.xml', data: '<?xml version="1.0"?><container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>' },
+      { name: 'OEBPS/content.opf', data: '<?xml version="1.0"?><package><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Book</dc:title></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>' },
+      { name: 'OEBPS/a.xhtml', data: '<html><body><h1>One</h1><a href="b.xhtml#part">jump to part</a></body></html>' },
+      { name: 'OEBPS/b.xhtml', data: '<html><body><h1>Two</h1><p id="part">Target section</p></body></html>' },
+    ])
+    await putMediaBlob('e2', new Blob([zip]))
+    const media = [attachment({ id: 'e2', name: 'book.epub', mime: 'application/epub+zip', role: 'epub' })]
+    const scrollDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView')
+    const scrolled: Element[] = []
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(function (this: Element) { scrolled.push(this) }),
+    })
+    try {
+      renderViewer(itemWith(media))
+      expect(await screen.findByText('jump to part')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('link', { name: 'jump to part' }))
+      const target = await screen.findByText('Target section')
+      await waitFor(() => expect(scrolled[scrolled.length - 1]).toBe(target))
+    } finally {
+      if (scrollDesc) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', scrollDesc)
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollIntoView
+    }
   })
 
   it('covers text bookmarks, search clearing, broken text and a missing media list', async () => {
