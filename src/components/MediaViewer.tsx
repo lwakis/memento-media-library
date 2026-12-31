@@ -72,8 +72,17 @@ function ViewerError({ text, onClose }: { text: string; onClose: () => void }) {
 }
 
 function PanelShell({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null
+    const panel = ref.current
+    if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
+    return () => {
+      if (opener && document.contains(opener)) opener.focus({ preventScroll: true })
+    }
+  }, [])
   return (
-    <aside className="media-panel" aria-label={title}>
+    <aside ref={ref} tabIndex={-1} className="media-panel" aria-label={title}>
       <header className="media-panel-head">
         <strong>{title}</strong>
         <button type="button" className="media-tool" aria-label={t('Close panel')} onClick={onClose}><X size={16} /></button>
@@ -487,7 +496,7 @@ function highlightElement(root: HTMLElement, query: string, occurrence = 0): HTM
   return chosen ?? first
 }
 
-function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll, highlight, settings }: {
+function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll, highlight, settings, panelOpen }: {
   book: EpubBook
   index: number
   onIndexChange: (next: number) => void
@@ -496,6 +505,7 @@ function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll,
   onScroll: (ratio: number) => void
   highlight: string
   settings: ReaderSettings
+  panelOpen: boolean
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const articleRef = useRef<HTMLElement>(null)
@@ -537,7 +547,7 @@ function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll,
   }, [chapter?.html])
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (typingTarget(event.target)) return
+      if (typingTarget(event.target) || panelOpen) return
       const rtl = settings.direction === 'rtl'
       if (event.key === 'ArrowLeft') { event.preventDefault(); go(rtl ? index + 1 : index - 1) }
       else if (event.key === 'ArrowRight') { event.preventDefault(); go(rtl ? index - 1 : index + 1) }
@@ -560,7 +570,6 @@ function EpubReader({ book, index, onIndexChange, scroll, scrollNonce, onScroll,
     if (event.touches.length !== 1) { touch.current = null; return }
     const first = event.touches[0]
     if (!first) { touch.current = null; return }
-    window.getSelection()?.removeAllRanges()
     touch.current = { x: first.clientX, y: first.clientY ?? 0 }
   }
   const onTouchEnd = (event: TouchEvent) => {
@@ -679,7 +688,7 @@ type ComicTouch = {
   pinch?: { distance: number; zoom: number; midX: number; midY: number; panX: number; panY: number }
 }
 
-function ComicReader({ pages, title, index, onIndexChange, fit, direction, spread, autoAdvance, coverOffset, vertical, onToggleManga, onToggleVertical, onOpenPages, onOpenSettings, onToggleChrome }: {
+function ComicReader({ pages, title, index, onIndexChange, fit, direction, spread, autoAdvance, coverOffset, vertical, panelOpen, onToggleManga, onToggleVertical, onOpenPages, onOpenSettings, onToggleChrome }: {
   pages: ComicPage[]
   title: string
   index: number
@@ -690,6 +699,7 @@ function ComicReader({ pages, title, index, onIndexChange, fit, direction, sprea
   autoAdvance: number
   coverOffset: boolean
   vertical: boolean
+  panelOpen: boolean
   onToggleManga?: () => void
   onToggleVertical?: () => void
   onOpenPages?: () => void
@@ -781,10 +791,11 @@ function ComicReader({ pages, title, index, onIndexChange, fit, direction, sprea
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (typingTarget(event.target)) return
-      if (controlTarget(event.target) && (event.key === ' ' || event.key === 'Enter')) return
-      const rtl = direction === 'rtl'
       const key = event.key
       const lower = key.toLowerCase()
+      if (panelOpen && lower !== 'g' && lower !== 's') return
+      if (controlTarget(event.target) && (key === ' ' || key === 'Enter')) return
+      const rtl = direction === 'rtl'
       if (key === 'ArrowLeft') { event.preventDefault(); if (rtl) goNext(); else goPrev() }
       else if (key === 'ArrowRight') { event.preventDefault(); if (rtl) goPrev(); else goNext() }
       else if (key === 'ArrowDown' || key === 'PageDown' || key === ' ') { event.preventDefault(); goNext() }
@@ -1036,18 +1047,18 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
       if (result && typeof result.catch === 'function') void result.catch(() => {})
     } catch { /* autoplay may be refused */ }
   }
-  const go = (next: number) => {
+  const go = (next: number, autoplay = playingRef.current) => {
     const clamped = Math.max(0, Math.min(tracks.length - 1, next))
     if (clamped === index) return
-    if (playingRef.current) pendingPlayRef.current = true
+    pendingPlayRef.current = autoplay
     onSelect(tracks[clamped].attachment.id)
     onProgress?.(Math.round(((clamped + 1) / tracks.length) * 100))
   }
-  const goRandom = () => {
+  const goRandom = (autoplay = playingRef.current) => {
     if (tracks.length < 2) return
     let next = index
     while (next === index) next = Math.floor(Math.random() * tracks.length)
-    if (playingRef.current) pendingPlayRef.current = true
+    pendingPlayRef.current = autoplay
     onSelect(tracks[next].attachment.id)
     onProgress?.(Math.round(((next + 1) / tracks.length) * 100))
   }
@@ -1097,10 +1108,9 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
         }
         return
       }
-      pendingPlayRef.current = true
-      if (shuffle) goRandom()
-      else if (index < tracks.length - 1) go(index + 1)
-      else go(0)
+      if (shuffle) goRandom(true)
+      else if (index < tracks.length - 1) go(index + 1, true)
+      else go(0, true)
       return
     }
     pendingPlayRef.current = false
@@ -1220,8 +1230,8 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
   return (
     <div className={`media-playlist media-${kind}`}>
       {kind === 'audio'
-        ? <audio ref={(element) => { mediaRef.current = element }} key={active.attachment.id} controls preload="metadata" src={active.url} onEnded={ended} onTimeUpdate={handleTimeUpdate} onLoadedMetadata={handleLoadedMetadata} onPlay={() => setPlaying(true)} onPause={() => { setPlaying(false); saveTime() }} />
-        : <video ref={(element) => { mediaRef.current = element }} key={active.attachment.id} controls playsInline preload="metadata" src={active.url} onEnded={ended} onTimeUpdate={handleTimeUpdate} onLoadedMetadata={handleLoadedMetadata} onPlay={() => setPlaying(true)} onPause={() => { setPlaying(false); saveTime() }} />}
+        ? <audio ref={(element) => { mediaRef.current = element }} key={active.attachment.id} controls preload="metadata" src={active.url} onEnded={ended} onTimeUpdate={handleTimeUpdate} onLoadedMetadata={handleLoadedMetadata} onPlay={() => setPlaying(true)} onPause={(event) => { setPlaying(false); saveTime(); if (mediaRef.current === event.currentTarget) pendingPlayRef.current = false }} />
+        : <video ref={(element) => { mediaRef.current = element }} key={active.attachment.id} controls playsInline preload="metadata" src={active.url} onEnded={ended} onTimeUpdate={handleTimeUpdate} onLoadedMetadata={handleLoadedMetadata} onPlay={() => setPlaying(true)} onPause={(event) => { setPlaying(false); saveTime(); if (mediaRef.current === event.currentTarget) pendingPlayRef.current = false }} />}
       <div className="media-now-playing"><span>{t('Now playing')}</span><b>{active.attachment.name}</b><small>{formatClock(currentTime)} / {formatClock(duration)}</small></div>
       <div className="media-player-controls">
         <button type="button" className="media-tool" aria-label={t('Back 10 seconds')} onClick={() => seek(-10)}><SkipBack size={16} /></button>
@@ -1262,7 +1272,7 @@ function PlaylistPlayer({ kind, title, itemId, tracks, selectedId, onSelect, onP
                       className={at === index ? 'on' : ''}
                       aria-current={at === index ? 'true' : undefined}
                       onClick={() => {
-                        if (playingRef.current) pendingPlayRef.current = true
+                        pendingPlayRef.current = at !== index && playingRef.current
                         onSelect(track.attachment.id)
                         onProgress?.(Math.round(((at + 1) / tracks.length) * 100))
                       }}
@@ -1839,14 +1849,14 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
       } else if (event.key.toLowerCase() === 'f') {
         event.preventDefault()
         toggleFullscreen()
-      } else if (event.key.toLowerCase() === 'b' && (mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image')) {
+      } else if (event.key.toLowerCase() === 'b' && !panel && (mode === 'epub' || mode === 'text' || mode === 'comic' || mode === 'image')) {
         event.preventDefault()
         addBookmarkRef.current()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [mode])
+  }, [mode, panel])
 
   useEffect(() => {
     if (!panel) return
@@ -1975,6 +1985,7 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
                   onScroll={onEpubScroll}
                   highlight={highlight}
                   settings={settings}
+                  panelOpen={panel !== null}
                 />
               ) : null
         )}
@@ -1994,6 +2005,7 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
                   autoAdvance={settings.autoAdvance}
                   coverOffset={settings.coverOffset}
                   vertical={settings.vertical}
+                  panelOpen={panel !== null}
                   onToggleManga={toggleManga}
                   onToggleVertical={toggleVertical}
                   onOpenPages={() => openPanel('contents')}
@@ -2015,6 +2027,7 @@ export function MediaViewer({ item, onClose, onProgress, onFinished, onListenInR
             autoAdvance={settings.autoAdvance}
             coverOffset={settings.coverOffset}
             vertical={settings.vertical}
+            panelOpen={panel !== null}
             onToggleManga={toggleManga}
             onToggleVertical={toggleVertical}
             onOpenPages={() => openPanel('contents')}

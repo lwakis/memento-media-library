@@ -3,3 +3,4 @@
 .media-comic.fit-original:not(.vertical):not(.can-pan) .media-comic-stage{touch-action:auto}
 
 .media-reader-scroll{scroll-behavior:auto}
+.media-panel:focus{outline:none}
